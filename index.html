@@ -231,7 +231,9 @@ table.t input,table.t select{padding:5px;font-size:12px}
   <input id="dashDir" type="file" webkitdirectory directory multiple class="hidden" onchange="dashLoad(Array.from(this.files));this.value=''">
   <div class="banner ok noprint">Select the audit PDFs from the Teams channel folder <b>KSA Warehouse Audit › Warehouse Audit</b> (open it in OneDrive / “Sync”, or download them). You can select many files or the whole folder. The dashboard reads the results stored inside each PDF – nothing is uploaded.</div>
   <div class="card noprint"><div class="row">
-    <div><label>Month</label><select id="d_mon" onchange="renderDash()"></select></div>
+    <div><label>Month</label><select id="d_mon" onchange="document.getElementById('d_from').value='';document.getElementById('d_to').value='';renderDash()"></select></div>
+    <div><label>Or from date</label><input type="date" id="d_from" onchange="renderDash()"></div>
+    <div><label>To date</label><input type="date" id="d_to" onchange="renderDash()"></div>
     <div><label>Audit level</label><select id="d_lvl" onchange="renderDash()"></select></div>
     <div><label>Warehouse</label><select id="d_wh" onchange="renderDash()"></select></div>
   </div>
@@ -3536,10 +3538,13 @@ async function renderDash(){
   opt("d_mon","All months",months,mSel,monName);
   opt("d_lvl","All levels",Object.keys(BANKS),l0,k=>BANKS[k].name);
   opt("d_wh","All warehouses",[...new Set(all.map(a=>a.info.code))].sort(),w0,c=>{const w=all.find(a=>a.info.code===c);return c+" – "+(w?w.info.wh:"");});
-  const sel=all.filter(a=>(!mSel||dMonth(a)===mSel)&&(!l0||a.level===l0)&&(!w0||a.info.code===w0)).sort((a,b)=>String(b.info.dt).localeCompare(String(a.info.dt)));
+  const dF=fv("d_from"), dT=fv("d_to"), rng=!!(dF||dT); if(rng) document.getElementById("d_mon").value="";
+  const dOf=a=>String(a.info.dt||a.completed||"").slice(0,10);
+  const inR=a=>rng?((!dF||dOf(a)>=dF)&&(!dT||dOf(a)<=dT)):(!mSel||dMonth(a)===mSel);
+  const sel=all.filter(a=>inR(a)&&(!l0||a.level===l0)&&(!w0||a.info.code===w0)).sort((a,b)=>String(b.info.dt).localeCompare(String(a.info.dt)));
   DROWS=sel;
-  const prev = mSel ? (()=>{ const [y,mm]=mSel.split("-").map(Number); const d=new Date(y,mm-2,1); const pm=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"); return all.filter(a=>dMonth(a)===pm&&(!l0||a.level===l0)&&(!w0||a.info.code===w0)); })() : [];
-  document.getElementById("dashBody").innerHTML = all.length ? dashHTML(sel,{month:mSel,level:l0,wh:w0,prev,all}) :
+  const prev = (mSel&&!rng) ? (()=>{ const [y,mm]=mSel.split("-").map(Number); const d=new Date(y,mm-2,1); const pm=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"); return all.filter(a=>dMonth(a)===pm&&(!l0||a.level===l0)&&(!w0||a.info.code===w0)); })() : [];
+  document.getElementById("dashBody").innerHTML = all.length ? dashHTML(sel,{month:rng?"":mSel,from:dF,to:dT,level:l0,wh:w0,prev,all}) :
     `<div class="card"><p style="margin:0">No audits loaded yet. Tap <b>Select audit PDFs</b> (or <b>Select a folder</b>) and choose the PDFs from the Teams channel folder.</p></div>`;
 }
 function dashStats(L){
@@ -3573,7 +3578,13 @@ function dashHTML(L,o){
   const overdue=acts.filter(x=>x.overdue).length;
   // daily check coverage
   let dailyRows=[], dailyPct=null;
-  if(o.month){ const [y,mm]=o.month.split("-").map(Number); const dim=new Date(y,mm,0).getDate(); const isCur=o.month===today.slice(0,7); const days=isCur?+today.slice(8,10):dim;
+  let covLabel=o.month?monName(o.month):"";
+  if(o.from||o.to){ const f=o.from||(L.map(a=>String(a.info.dt).slice(0,10)).sort()[0]||today), t=(o.to&&o.to<today)?o.to:today; covLabel=f+" to "+t;
+    const days=Math.max(1,Math.round((new Date(t)-new Date(f))/864e5)+1);
+    const D=L.filter(a=>a.level==="DAILY"); const dw=[...new Set((o.all||[]).filter(a=>a.level==="DAILY").map(a=>a.info.code).concat(D.map(a=>a.info.code)))].filter(c=>!o.wh||c===o.wh).sort();
+    dailyRows=dw.map(c=>{ const set=new Set(D.filter(a=>a.info.code===c).map(a=>String(a.info.dt).slice(0,10))); return {c,done:set.size,days,p:set.size/days*100}; });
+    if(dailyRows.length) dailyPct=dailyRows.reduce((t,r)=>t+r.p,0)/dailyRows.length; }
+  else if(o.month){ const [y,mm]=o.month.split("-").map(Number); const dim=new Date(y,mm,0).getDate(); const isCur=o.month===today.slice(0,7); const days=isCur?+today.slice(8,10):dim;
     const D=L.filter(a=>a.level==="DAILY"); const dw=[...new Set((o.all||[]).filter(a=>a.level==="DAILY").map(a=>a.info.code).concat(D.map(a=>a.info.code)))].filter(c=>!o.wh||c===o.wh).sort();
     dailyRows=dw.map(c=>{ const set=new Set(D.filter(a=>a.info.code===c).map(a=>String(a.info.dt).slice(0,10))); return {c,done:set.size,days,p:days?set.size/days*100:null}; });
     if(dailyRows.length) dailyPct=dailyRows.reduce((t,r)=>t+r.p,0)/dailyRows.length; }
@@ -3586,7 +3597,7 @@ function dashHTML(L,o){
   const weakTheme=themes.map(t=>{let p=0,m=0; for(const a of L){const x=score(a).tags[t]; if(x&&x.max){p+=x.pts;m+=x.max;}} return {t,p:m?p/m*100:null};}).filter(x=>x.p!=null).sort((x,y)=>x.p-y.p)[0];
   const delta=(st.avg!=null&&pv.avg!=null)?st.avg-pv.avg:null;
   const summary = L.length ? [
-    `${L.length} audit(s) completed${o.month?" in "+monName(o.month):""} across ${whs.length} of ${totalWh} warehouses, with an average score of ${Math.round(st.avg)}%${delta!=null?` (${delta>=0?"+":""}${Math.round(delta)} pts vs previous month)`:""}.`,
+    `${L.length} audit(s) completed${(o.from||o.to)?` from ${o.from||"the start"} to ${o.to||"today"}`:o.month?" in "+monName(o.month):""} across ${whs.length} of ${totalWh} warehouses, with an average score of ${Math.round(st.avg)}%${delta!=null?` (${delta>=0?"+":""}${Math.round(delta)} pts vs previous month)`:""}.`,
     st.nc?`${st.nc} audit(s) were rated Not compliant because of ${st.critN} critical (zero-tolerance) finding(s).`:`No critical (zero-tolerance) findings were recorded.`,
     byWh.length>1?`Best result: ${best.c} – ${best.name} (${Math.round(best.avg)}%). Lowest result: ${worst.c} – ${worst.name} (${Math.round(worst.avg)}%).`:"",
     weakTheme?`Weakest theme: ${TAGS[weakTheme.t]} (${Math.round(weakTheme.p)}%).`:"",
@@ -3596,7 +3607,7 @@ function dashHTML(L,o){
   ].filter(Boolean).join(" ") : "No audits match the selected filters.";
   const kpi=(v,l,c)=>`<div class="kpi" style="background:#fff;border-radius:10px;padding:10px;text-align:center"><div style="font-size:24px;font-weight:800;color:${c||"#00305E"}">${v}</div><div style="font-size:11px;color:#555">${l}</div></div>`;
   const bar=t=>`<div class="bar" style="background:#00305E;color:#fff;border-radius:8px;padding:8px 12px;font-weight:700;margin:14px 0 8px">${t}</div>`;
-  const filt=[o.month?monName(o.month):"All months", o.level?BANKS[o.level].name:"All audit levels", o.wh?o.wh:"All warehouses"].join(" · ");
+  const filt=[(o.from||o.to)?`${o.from||"Start"} to ${o.to||"today"}`:o.month?monName(o.month):"All months", o.level?BANKS[o.level].name:"All audit levels", o.wh?o.wh:"All warehouses"].join(" · ");
   return `<div class="rp" style="font-size:12.5px">
   <div class="note" style="display:flex;justify-content:space-between;align-items:center;background:#fff;border-radius:12px;padding:12px 16px">
     <div><div style="font-size:18px;font-weight:800;color:#00305E">Warehouse Audit – Executive Dashboard</div><div style="color:#C4006A;font-weight:700">${esc(filt)}</div><div style="font-size:11px;color:#666">Lagardère Travel Retail Saudi Arabia · generated ${fmtDT(new Date().toISOString())}</div></div>
@@ -3625,7 +3636,7 @@ function dashHTML(L,o){
     <tr style="background:#f4f4f4;font-size:11px"><th style="text-align:left;padding:6px">Warehouse</th>${themes.map(t=>`<th>${TAGS[t]}</th>`).join("")}</tr>
     ${heat.map(r=>`<tr style="border-top:1px solid #fff"><td style="padding:6px;font-weight:700">${esc(r.c)}</td>${themes.map(t=>dashCell(r[t])).join("")}</tr>`).join("")}
   </table>
-  ${dailyRows.length?bar("Daily Warehouse Check – coverage "+monName(o.month))+`<table style="width:100%;border-collapse:collapse;background:#fff"><tr style="background:#f4f4f4;font-size:11px"><th style="text-align:left;padding:6px">Warehouse</th><th>Days checked</th><th>Days in period</th><th style="width:40%">Coverage</th></tr>${dailyRows.map(r=>`<tr style="border-top:1px solid #eee"><td style="padding:6px;font-weight:700">${esc(r.c)}</td><td style="text-align:center">${r.done}</td><td style="text-align:center">${r.days}</td><td style="padding:6px">${dashBar(r.p)}<span style="font-size:10.5px">${Math.round(r.p)}%</span></td></tr>`).join("")}</table>`:""}
+  ${dailyRows.length?bar("Daily Warehouse Check – coverage "+covLabel)+`<table style="width:100%;border-collapse:collapse;background:#fff"><tr style="background:#f4f4f4;font-size:11px"><th style="text-align:left;padding:6px">Warehouse</th><th>Days checked</th><th>Days in period</th><th style="width:40%">Coverage</th></tr>${dailyRows.map(r=>`<tr style="border-top:1px solid #eee"><td style="padding:6px;font-weight:700">${esc(r.c)}</td><td style="text-align:center">${r.done}</td><td style="text-align:center">${r.days}</td><td style="padding:6px">${dashBar(r.p)}<span style="font-size:10.5px">${Math.round(r.p)}%</span></td></tr>`).join("")}</table>`:""}
   ${crits.length?bar("Critical findings (zero tolerance)")+`<table style="width:100%;border-collapse:collapse;background:#fff"><tr style="background:#f4f4f4;font-size:11px"><th style="text-align:left;padding:6px">Warehouse / date</th><th style="text-align:left">Finding</th></tr>${crits.map(x=>`<tr style="border-top:1px solid #eee"><td style="padding:6px;white-space:nowrap"><b>${esc(x.a.info.code)}</b><br><span style="font-size:10.5px;color:#666">${esc(String(x.a.info.dt).slice(0,10))}</span></td><td style="padding:6px"><b>${esc(x.q.t)}</b>${x.c?`<br><span style="font-size:11px;color:#555">${esc(x.c)}</span>`:""}</td></tr>`).join("")}</table>`:""}
   ${topG.length?bar("Top recurring gaps")+`<table style="width:100%;border-collapse:collapse;background:#fff"><tr style="background:#f4f4f4;font-size:11px"><th style="text-align:left;padding:6px">Check</th><th>Audits</th><th>Warehouses</th></tr>${topG.map(g=>`<tr style="border-top:1px solid #eee"><td style="padding:6px">${esc(g.q.t)}${g.crit?` <span style="color:#c3002f;font-weight:700;font-size:10px">CRITICAL</span>`:""}<br><span style="font-size:10.5px;color:#888">${esc(g.ar.title||g.ar.code)}</span></td><td style="text-align:center;font-weight:700">${g.n}</td><td style="text-align:center;font-size:11px">${esc([...g.wh].join(", "))}</td></tr>`).join("")}</table>`:""}
   ${acts.length?bar(`Open actions (${acts.length}${overdue?` · ${overdue} overdue`:""})`)+`<table style="width:100%;border-collapse:collapse;background:#fff;font-size:11.5px"><tr style="background:#f4f4f4;font-size:11px"><th style="text-align:left;padding:6px">Warehouse</th><th style="text-align:left">Action</th><th>Priority</th><th>Due</th></tr>${acts.sort((x,y)=>(y.overdue-x.overdue)||(["Critical","High","Medium"].indexOf(x.g.prio)-["Critical","High","Medium"].indexOf(y.g.prio))||x.due.localeCompare(y.due)).slice(0,40).map(x=>`<tr style="border-top:1px solid #eee"><td style="padding:5px;font-weight:700">${esc(x.a.info.code)}</td><td style="padding:5px">${esc(x.task)}</td><td style="text-align:center;color:${x.g.prio==="Critical"?"#c3002f":x.g.prio==="High"?"#d89400":"#555"};font-weight:700">${x.g.prio}</td><td style="text-align:center;white-space:nowrap;${x.overdue?"color:#c3002f;font-weight:700":""}">${esc(x.due)}${x.overdue?"<br>overdue":""}</td></tr>`).join("")}</table>${acts.length>40?`<div style="font-size:11px;color:#666;margin-top:4px">Showing the 40 most urgent of ${acts.length} actions – full list in the CSV export.</div>`:""}`:""}
@@ -3669,14 +3680,15 @@ async function dashReport(){
   await renderDash();
   if(!DROWS.length){ toast("Load audit PDFs first"); return; }
   const fv=id=>(document.getElementById(id)||{}).value||"";
-  const m=fv("d_mon"), l=fv("d_lvl"), w=fv("d_wh");
+  const m=fv("d_mon"), l=fv("d_lvl"), w=fv("d_wh"), dF=fv("d_from"), dT=fv("d_to");
   const all=await dashAll();
-  const prev=m?(()=>{const [y,mm]=m.split("-").map(Number); const d=new Date(y,mm-2,1); const pm=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"); return all.filter(a=>dMonth(a)===pm&&(!l||a.level===l)&&(!w||a.info.code===w));})():[];
+  const prev=(m&&!dF&&!dT)?(()=>{const [y,mm]=m.split("-").map(Number); const d=new Date(y,mm-2,1); const pm=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"); return all.filter(a=>dMonth(a)===pm&&(!l||a.level===l)&&(!w||a.info.code===w));})():[];
   busy(true,"Creating management report…","This can take up to a minute");
   try{
-    const b=await htmlPdf(dashHTML(DROWS,{month:m,level:l,wh:w,prev,all}),"Warehouse Audit – Executive Dashboard · "+monName(m));
+    const per=(dF||dT)?`${dF||"start"} to ${dT||new Date().toISOString().slice(0,10)}`:monName(m);
+    const b=await htmlPdf(dashHTML(DROWS,{month:(dF||dT)?"":m,from:dF,to:dT,level:l,wh:w,prev,all}),"Warehouse Audit – Executive Dashboard · "+per);
     busy(false);
-    const name=`Warehouse_Audit_Management_Report_${m||"all"}${w?"_"+w:""}.pdf`;
+    const name=`Warehouse_Audit_Management_Report_${(dF||dT)?(dF||"start")+"_to_"+(dT||new Date().toISOString().slice(0,10)):(m||"all")}${w?"_"+w:""}.pdf`;
     if(await saveFile(name,b)) return;
     const u=URL.createObjectURL(b); const a=document.createElement("a"); a.href=u; a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>a.remove(),500);
   }catch(e){ busy(false); toast("Report failed – use Print instead"); window.print(); }
