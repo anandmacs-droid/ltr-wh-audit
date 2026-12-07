@@ -3713,6 +3713,7 @@ function dashCSV(){
   const b=new Blob([csv],{type:"text/csv"}); const u=URL.createObjectURL(b); const l=document.createElement("a"); l.href=u; l.download="Warehouse_Audit_Dashboard_Data.csv"; document.body.appendChild(l); l.click(); setTimeout(()=>l.remove(),500);
 }
 
+if(OWNER && /[#&?]dash\b/.test(location.hash+location.search)) setTimeout(()=>{ show("dash"); renderDash(); },300);
 // ----- one-click load from the Teams / SharePoint folder (owner bookmark) -----
 const SP_ORIGIN=/^https:\/\/[a-z0-9-]+\.sharepoint\.com$/i;
 window.addEventListener("message",e=>{
