@@ -3390,7 +3390,7 @@ async function renderResults(){
   opt("f_wh","All warehouses",[...new Set(all.map(a=>a.info.code))].sort(),w0);
   RES=all.filter(a=>(!fv("f_lvl")||a.level===fv("f_lvl"))&&(!fv("f_loc")||a.info.loc===fv("f_loc"))&&(!fv("f_wh")||a.info.code===fv("f_wh"))).sort((a,b)=>(b.info.dt||"").localeCompare(a.info.dt||""));
   const S=RES.map(a=>({a,s:score(a)}));
-  const avg=S.length?S.reduce((t,x)=>t+(x.s.p||0),0)/S.length:null;
+  const avg=dashOverall(L);
   // latest per warehouse per level
   const latest={}; for(const x of S){const k=x.a.info.code+"|"+x.a.level; if(!latest[k]) latest[k]=x;}
   const whs=[...new Set(S.map(x=>x.a.info.code))].sort();
@@ -3547,9 +3547,12 @@ async function renderDash(){
   document.getElementById("dashBody").innerHTML = all.length ? dashHTML(sel,{month:rng?"":mSel,from:dF,to:dT,level:l0,wh:w0,prev,all}) :
     `<div class="card"><p style="margin:0">No audits loaded yet. Tap <b>Select audit PDFs</b> (or <b>Select a folder</b>) and choose the PDFs from the Teams channel folder.</p></div>`;
 }
+function dashOverall(L){ const ws=[...new Set(L.map(a=>a.info.code))]; if(!ws.length) return null;
+  const v=ws.map(c=>{ const A=L.filter(a=>a.info.code===c); const lv=["EXEC","HEAD","DAILY"].map(k=>{const x=A.filter(a=>a.level===k).map(a=>score(a).p).filter(p=>p!=null); return x.length?x.reduce((t,p)=>t+p,0)/x.length:null;}).filter(p=>p!=null); return lv.length?lv.reduce((t,p)=>t+p,0)/lv.length:null; }).filter(p=>p!=null);
+  return v.length?v.reduce((t,p)=>t+p,0)/v.length:null; }
 function dashStats(L){
   const S=L.map(a=>({a,s:score(a)}));
-  const avg=S.length?S.reduce((t,x)=>t+(x.s.p||0),0)/S.length:null;
+  const avg=dashOverall(L);
   const nc=S.filter(x=>x.s.crit.length).length; const critN=S.reduce((t,x)=>t+x.s.crit.length,0);
   return {S,avg,nc,critN};
 }
@@ -3562,7 +3565,7 @@ function dashHTML(L,o){
   const totalWh=(WAREHOUSES||[]).length;
   // per warehouse summary
   const byWh=whs.map(c=>{ const A=L.filter(a=>a.info.code===c); const lv=k=>{const x=A.filter(a=>a.level===k).map(a=>score(a).p).filter(v=>v!=null); return x.length?x.reduce((t,v)=>t+v,0)/x.length:null;};
-    const ss=A.map(a=>score(a)); const avg=ss.reduce((t,s)=>t+(s.p||0),0)/ss.length; const crit=ss.reduce((t,s)=>t+s.crit.length,0);
+    const ss=A.map(a=>score(a)); const lvs=["EXEC","HEAD","DAILY"].map(lv).filter(v=>v!=null); const avg=lvs.reduce((t,v)=>t+v,0)/lvs.length; const crit=ss.reduce((t,s)=>t+s.crit.length,0);
     const latest=A.slice().sort((a,b)=>String(b.info.dt).localeCompare(String(a.info.dt)))[0];
     return {c,name:A[0].info.wh,n:A.length,exec:lv("EXEC"),head:lv("HEAD"),daily:lv("DAILY"),avg,crit,latest,rating:crit?{t:"Not compliant",c:"#c3002f"}:band(avg)}; });
   // theme heat map
@@ -3584,6 +3587,10 @@ function dashHTML(L,o){
     const D=L.filter(a=>a.level==="DAILY"); const dw=[...new Set((o.all||[]).filter(a=>a.level==="DAILY").map(a=>a.info.code).concat(D.map(a=>a.info.code)))].filter(c=>!o.wh||c===o.wh).sort();
     dailyRows=dw.map(c=>{ const set=new Set(D.filter(a=>a.info.code===c).map(a=>String(a.info.dt).slice(0,10))); return {c,done:set.size,days,p:set.size/days*100}; });
     if(dailyRows.length) dailyPct=dailyRows.reduce((t,r)=>t+r.p,0)/dailyRows.length; }
+  else if(!o.month){ const ds=L.filter(a=>a.level==="DAILY").map(a=>String(a.info.dt).slice(0,10)).sort(); if(ds.length){ const f=ds[0], t=today; covLabel=f+" to "+t; const days=Math.max(1,Math.round((new Date(t)-new Date(f))/864e5)+1);
+    const D=L.filter(a=>a.level==="DAILY"); const dw=[...new Set(D.map(a=>a.info.code))].sort(); covLabel="since each warehouse's first daily check";
+    dailyRows=dw.map(c=>{ const dd=D.filter(a=>a.info.code===c).map(a=>String(a.info.dt).slice(0,10)); const set=new Set(dd); const f0=dd.sort()[0]; const n=Math.max(1,Math.round((new Date(t)-new Date(f0))/864e5)+1); return {c,done:set.size,days:n,p:set.size/n*100}; });
+    dailyPct=dailyRows.reduce((t,r)=>t+r.p,0)/dailyRows.length; } }
   else if(o.month){ const [y,mm]=o.month.split("-").map(Number); const dim=new Date(y,mm,0).getDate(); const isCur=o.month===today.slice(0,7); const days=isCur?+today.slice(8,10):dim;
     const D=L.filter(a=>a.level==="DAILY"); const dw=[...new Set((o.all||[]).filter(a=>a.level==="DAILY").map(a=>a.info.code).concat(D.map(a=>a.info.code)))].filter(c=>!o.wh||c===o.wh).sort();
     dailyRows=dw.map(c=>{ const set=new Set(D.filter(a=>a.info.code===c).map(a=>String(a.info.dt).slice(0,10))); return {c,done:set.size,days,p:days?set.size/days*100:null}; });
@@ -3591,13 +3598,13 @@ function dashHTML(L,o){
   // trend (last 6 months, same level/warehouse filters)
   const allF=(o.all||[]).filter(a=>(!o.level||a.level===o.level)&&(!o.wh||a.info.code===o.wh));
   const tm=[...new Set(allF.map(dMonth).filter(Boolean))].sort().slice(-6);
-  const trend=tm.map(m=>{ const x=allF.filter(a=>dMonth(a)===m).map(a=>score(a).p).filter(v=>v!=null); return {m,n:x.length,p:x.length?x.reduce((t,v)=>t+v,0)/x.length:null}; });
+  const trend=tm.map(m=>{ const A=allF.filter(a=>dMonth(a)===m); return {m,n:A.length,p:dashOverall(A)}; });
   // executive summary text
   const best=byWh.slice().sort((x,y)=>y.avg-x.avg)[0], worst=byWh.slice().sort((x,y)=>x.avg-y.avg)[0];
   const weakTheme=themes.map(t=>{let p=0,m=0; for(const a of L){const x=score(a).tags[t]; if(x&&x.max){p+=x.pts;m+=x.max;}} return {t,p:m?p/m*100:null};}).filter(x=>x.p!=null).sort((x,y)=>x.p-y.p)[0];
   const delta=(st.avg!=null&&pv.avg!=null)?st.avg-pv.avg:null;
   const summary = L.length ? [
-    `${L.length} audit(s) completed${(o.from||o.to)?` from ${o.from||"the start"} to ${o.to||"today"}`:o.month?" in "+monName(o.month):""} across ${whs.length} of ${totalWh} warehouses, with an average score of ${Math.round(st.avg)}%${delta!=null?` (${delta>=0?"+":""}${Math.round(delta)} pts vs previous month)`:""}.`,
+    `${L.length} audit(s) completed${(o.from||o.to)?` from ${o.from||"the start"} to ${o.to||"today"}`:o.month?" in "+monName(o.month):""} across ${whs.length} of ${totalWh} warehouses, with an overall score of ${Math.round(st.avg)}% (average of the audit levels per warehouse)${delta!=null?` (${delta>=0?"+":""}${Math.round(delta)} pts vs previous month)`:""}.`,
     st.nc?`${st.nc} audit(s) were rated Not compliant because of ${st.critN} critical (zero-tolerance) finding(s).`:`No critical (zero-tolerance) findings were recorded.`,
     byWh.length>1?`Best result: ${best.c} – ${best.name} (${Math.round(best.avg)}%). Lowest result: ${worst.c} – ${worst.name} (${Math.round(worst.avg)}%).`:"",
     weakTheme?`Weakest theme: ${TAGS[weakTheme.t]} (${Math.round(weakTheme.p)}%).`:"",
@@ -3615,7 +3622,7 @@ function dashHTML(L,o){
   </div>
   <div class="kpis" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px">
     ${kpi(L.length,"Audits completed")}
-    ${kpi(st.avg==null?"–":Math.round(st.avg)+"%","Average score"+(delta!=null?` (${delta>=0?"+":""}${Math.round(delta)} pts)`:""), st.avg==null?"#00305E":st.avg>=85?"#2e8b57":st.avg>=70?"#d89400":"#c3002f")}
+    ${kpi(st.avg==null?"–":Math.round(st.avg)+"%","Overall score"+(delta!=null?` (${delta>=0?"+":""}${Math.round(delta)} pts)`:""), st.avg==null?"#00305E":st.avg>=85?"#2e8b57":st.avg>=70?"#d89400":"#c3002f")}
     ${kpi(whs.length+" / "+totalWh,"Warehouses audited")}
     ${kpi(st.nc,"Audits not compliant",st.nc?"#c3002f":"#2e8b57")}
     ${kpi(st.critN,"Critical findings",st.critN?"#c3002f":"#2e8b57")}
@@ -3627,7 +3634,7 @@ function dashHTML(L,o){
   <div class="note" style="background:#fff;border-radius:10px;padding:12px;line-height:1.55">${esc(summary)}</div>
   ${bar("Results by warehouse")}
   <table style="width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden">
-    <tr style="background:#f4f4f4;font-size:11px"><th style="text-align:left;padding:6px">Warehouse</th><th>Audits</th><th>Executive</th><th>Compliance & Ops</th><th>Daily (avg)</th><th>Critical</th><th style="width:22%">Average</th><th>Rating</th></tr>
+    <tr style="background:#f4f4f4;font-size:11px"><th style="text-align:left;padding:6px">Warehouse</th><th>Audits</th><th>Executive</th><th>Compliance & Ops</th><th>Daily (avg)</th><th>Critical</th><th style="width:22%">Overall (avg of levels)</th><th>Rating</th></tr>
     ${byWh.map(r=>`<tr style="border-top:1px solid #eee"><td style="padding:6px"><b>${esc(r.c)}</b><br><span style="font-size:10.5px;color:#666">${esc(r.name)}</span></td><td style="text-align:center">${r.n}</td>${dashCell(r.exec)}${dashCell(r.head)}${dashCell(r.daily)}<td style="text-align:center;color:${r.crit?"#c3002f":"#2e8b57"};font-weight:700">${r.crit}</td><td style="padding:6px">${dashBar(r.avg)}<div style="font-size:10.5px">${Math.round(r.avg)}%</div></td><td style="text-align:center;font-size:10.5px;color:${r.rating.c};font-weight:700">${esc(r.rating.t)}</td></tr>`).join("")}
   </table>
   ${trend.length>1?bar("Trend – average score by month")+`<div class="note" style="background:#fff;border-radius:10px;padding:12px;display:flex;gap:10px;align-items:flex-end;height:150px">${trend.map(t=>`<div style="flex:1;text-align:center"><div style="font-size:11px;font-weight:700">${t.p==null?"–":Math.round(t.p)+"%"}</div><div style="margin:0 auto;width:60%;height:${Math.round((t.p||0)*0.9)}px;background:${t.p>=85?"#2e8b57":t.p>=70?"#d89400":"#c3002f"};border-radius:4px 4px 0 0"></div><div style="font-size:10.5px;color:#555">${monName(t.m).replace(/ \d{4}$/,"").slice(0,3)} (${t.n})</div></div>`).join("")}</div>`:""}
