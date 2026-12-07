@@ -167,6 +167,7 @@ table.t input,table.t select{padding:5px;font-size:12px}
     <div class="row" style="margin-top:10px">
       <button class="btn ghost sm" id="btnImp" onclick="document.getElementById('imp').click()">Import audit file(s)</button>
       <button class="btn ghost sm" id="btnAdm" onclick="openAdmin()">🔒 Back office (owner)</button>
+      <button class="btn sm" id="btnDash" onclick="show('dash');renderDash()">📈 Executive dashboard</button>
     </div>
     <input id="imp" type="file" accept=".json,.pdf,application/json,application/pdf" multiple class="hidden" onchange="importFiles(this.files)">
   </div>
@@ -214,6 +215,28 @@ table.t input,table.t select{padding:5px;font-size:12px}
     </div>
   </div>
   <div class="wrap noprint" style="padding-bottom:0" id="rpStatus"></div><div id="rpBody"></div>
+</section>
+
+
+<!-- EXECUTIVE DASHBOARD (owner) -->
+<section id="dash" class="wrap hidden">
+  <div class="row noprint" style="margin-bottom:10px">
+    <button class="btn ghost sm" onclick="goHome()">← Home</button>
+    <button class="btn sm" onclick="document.getElementById('dashFiles').click()">📄 Select audit PDFs</button>
+    <button class="btn ghost sm" onclick="document.getElementById('dashDir').click()">📁 Select a folder</button>
+    <button class="btn sm" onclick="dashReport()">⬇ Monthly management report (PDF)</button>
+    <button class="btn ghost sm" onclick="dashCSV()">Export data (CSV)</button>
+  </div>
+  <input id="dashFiles" type="file" accept=".pdf,.json,application/pdf,application/json" multiple class="hidden" onchange="dashLoad(Array.from(this.files));this.value=''">
+  <input id="dashDir" type="file" webkitdirectory directory multiple class="hidden" onchange="dashLoad(Array.from(this.files));this.value=''">
+  <div class="banner ok noprint">Select the audit PDFs from the Teams channel folder <b>KSA Warehouse Audit › Warehouse Audit</b> (open it in OneDrive / “Sync”, or download them). You can select many files or the whole folder. The dashboard reads the results stored inside each PDF – nothing is uploaded.</div>
+  <div class="card noprint"><div class="row">
+    <div><label>Month</label><select id="d_mon" onchange="renderDash()"></select></div>
+    <div><label>Audit level</label><select id="d_lvl" onchange="renderDash()"></select></div>
+    <div><label>Warehouse</label><select id="d_wh" onchange="renderDash()"></select></div>
+  </div>
+  <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-weight:normal"><input type="checkbox" id="d_dev" onchange="renderDash()" style="width:auto"> Also include audits saved on this device</label></div>
+  <div id="dashBody"></div>
 </section>
 
 <!-- RESULTS -->
@@ -3073,7 +3096,7 @@ let delArm=""; async function delA(id){ if(delArm!==id){ delArm=id; toast("Tap �
 
 // ===== navigation =====
 let cur=null, curTab="GEN", pend={};
-const SECTIONS=["home","setup","audit","report","results","share","admin"];
+const SECTIONS=["home","setup","audit","report","results","share","admin","dash"];
 function show(id){for(const s of SECTIONS) document.getElementById(s).classList.toggle("hidden",s!==id); window.scrollTo(0,0);}
 function goHome(){show("home");renderHome();}
 function toast(m){const d=document.createElement("div");d.className="toast";d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),2600);}
@@ -3083,7 +3106,7 @@ function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorag
 
 async function renderHome(){ renderPend();
   // auditors see only the audit levels; owner tools appear only on the owner link (#owner)
-  [["btnRes",!OWNER||ONLINE_OK()],["btnImp",!OWNER],["btnQR",!OWNER],["btnAdm",!OWNER||!ONLINE_OK()]].forEach(([id,h])=>{const e=document.getElementById(id); if(e) e.classList.toggle("hidden",h);});
+  [["btnRes",!OWNER||ONLINE_OK()],["btnImp",!OWNER],["btnDash",!OWNER],["btnQR",!OWNER],["btnAdm",!OWNER||!ONLINE_OK()]].forEach(([id,h])=>{const e=document.getElementById(id); if(e) e.classList.toggle("hidden",h);});
   const tc=document.getElementById("btnQR")&&document.getElementById("btnQR").closest(".card"); if(tc) tc.classList.toggle("hidden",!OWNER);
   document.getElementById("lvlTiles").innerHTML=Object.values(BANKS).map(b=>`<button class="lvl ${b.code}" onclick="newAudit('${b.code}')"><div class="nm">${esc(b.name)}</div><div class="who">${esc(b.who)}</div><div class="ds">${esc(b.desc)}</div><div class="go">›</div></button>`).join("");
   const L=(await allA()).sort((a,b)=>(b.updated||"").localeCompare(a.updated||""));
@@ -3483,6 +3506,193 @@ async function downloadPDF(a){
   }catch(e){ busy(false); toast("PDF failed – using Print instead"); window.print(); }
 }
 
+// ===== executive dashboard (owner) =====
+let DASH={};   // id -> audit, read from PDFs / JSON files
+async function dashLoad(files){
+  let n=0,bad=0; busy(true,"Reading audit files…","Results are read from inside each PDF");
+  for(const f of files){
+    try{
+      if(/\.pdf$/i.test(f.name)){ const a=auditFromPdf(new Uint8Array(await f.arrayBuffer())); if(a&&a.info&&a.answers){ if(!a.level)a.level="HEAD"; DASH[a.id]=dashNewer(DASH[a.id],a); n++; } else bad++; }
+      else if(/\.json$/i.test(f.name)){ let x=JSON.parse(await f.text()); for(const a of (Array.isArray(x)?x:[x])) if(a&&a.info&&a.answers){ if(!a.level)a.level="HEAD"; DASH[a.id]=dashNewer(DASH[a.id],a); n++; } }
+    }catch(e){ bad++; }
+  }
+  busy(false); toast(n+" audit(s) read"+(bad?" · "+bad+" file(s) skipped":"")); renderDash();
+}
+function dashNewer(o,a){ if(!o) return a; return String(a.updated||a.completed||"")>=String(o.updated||o.completed||"")?a:o; }
+function dMonth(a){ return String(a.info.dt||a.completed||"").slice(0,7); }
+function monName(m){ if(!m) return "All months"; const [y,mm]=m.split("-"); return new Date(+y,+mm-1,1).toLocaleString("en-US",{month:"long",year:"numeric"}); }
+async function dashAll(){
+  const map=Object.assign({},DASH);
+  if(document.getElementById("d_dev")&&document.getElementById("d_dev").checked){ for(const a of await allA()) if(a.status==="done") map[a.id]=dashNewer(map[a.id],a); }
+  return Object.values(map).filter(a=>BANKS[a.level]&&score(a).answered>0);
+}
+let DROWS=[];
+async function renderDash(){
+  const all=await dashAll(); const fv=id=>(document.getElementById(id)||{}).value||"";
+  const m0=fv("d_mon"), l0=fv("d_lvl"), w0=fv("d_wh");
+  const months=[...new Set(all.map(dMonth).filter(Boolean))].sort().reverse();
+  const opt=(id,first,vals,cur0,lab)=>{document.getElementById(id).innerHTML=`<option value="">${first}</option>`+vals.map(v=>`<option value="${esc(v)}" ${v===cur0?"selected":""}>${esc(lab?lab(v):v)}</option>`).join("");};
+  const dm=document.getElementById("d_mon"); const mSel = m0 || (dm.dataset.init?"":(months[0]||"")); if(months.length) dm.dataset.init="1";
+  opt("d_mon","All months",months,mSel,monName);
+  opt("d_lvl","All levels",Object.keys(BANKS),l0,k=>BANKS[k].name);
+  opt("d_wh","All warehouses",[...new Set(all.map(a=>a.info.code))].sort(),w0,c=>{const w=all.find(a=>a.info.code===c);return c+" – "+(w?w.info.wh:"");});
+  const sel=all.filter(a=>(!mSel||dMonth(a)===mSel)&&(!l0||a.level===l0)&&(!w0||a.info.code===w0)).sort((a,b)=>String(b.info.dt).localeCompare(String(a.info.dt)));
+  DROWS=sel;
+  const prev = mSel ? (()=>{ const [y,mm]=mSel.split("-").map(Number); const d=new Date(y,mm-2,1); const pm=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"); return all.filter(a=>dMonth(a)===pm&&(!l0||a.level===l0)&&(!w0||a.info.code===w0)); })() : [];
+  document.getElementById("dashBody").innerHTML = all.length ? dashHTML(sel,{month:mSel,level:l0,wh:w0,prev,all}) :
+    `<div class="card"><p style="margin:0">No audits loaded yet. Tap <b>Select audit PDFs</b> (or <b>Select a folder</b>) and choose the PDFs from the Teams channel folder.</p></div>`;
+}
+function dashStats(L){
+  const S=L.map(a=>({a,s:score(a)}));
+  const avg=S.length?S.reduce((t,x)=>t+(x.s.p||0),0)/S.length:null;
+  const nc=S.filter(x=>x.s.crit.length).length; const critN=S.reduce((t,x)=>t+x.s.crit.length,0);
+  return {S,avg,nc,critN};
+}
+function dashBar(p,w){ const c=p==null?"#bbb":p>=85?"#2e8b57":p>=70?"#d89400":"#c3002f"; return `<div style="background:#ececec;border-radius:6px;height:12px;width:${w||100}%"><div style="background:${c};height:12px;border-radius:6px;width:${Math.max(0,Math.min(100,p||0))}%"></div></div>`; }
+function dashCell(p){ if(p==null) return `<td style="text-align:center;color:#999">–</td>`; const bg=p>=85?"#d8efe0":p>=70?"#fbecc8":"#f8d3dc", fg=p>=85?"#1d6b3f":p>=70?"#8a5d00":"#a3002a"; return `<td style="text-align:center;background:${bg};color:${fg};font-weight:700">${Math.round(p)}%</td>`; }
+function dashHTML(L,o){
+  const st=dashStats(L), pv=dashStats(o.prev||[]);
+  const today=new Date().toISOString().slice(0,10);
+  const whs=[...new Set(L.map(a=>a.info.code))].sort();
+  const totalWh=(WAREHOUSES||[]).length;
+  // per warehouse summary
+  const byWh=whs.map(c=>{ const A=L.filter(a=>a.info.code===c); const lv=k=>{const x=A.filter(a=>a.level===k).map(a=>score(a).p).filter(v=>v!=null); return x.length?x.reduce((t,v)=>t+v,0)/x.length:null;};
+    const ss=A.map(a=>score(a)); const avg=ss.reduce((t,s)=>t+(s.p||0),0)/ss.length; const crit=ss.reduce((t,s)=>t+s.crit.length,0);
+    const latest=A.slice().sort((a,b)=>String(b.info.dt).localeCompare(String(a.info.dt)))[0];
+    return {c,name:A[0].info.wh,n:A.length,exec:lv("EXEC"),head:lv("HEAD"),daily:lv("DAILY"),avg,crit,latest,rating:crit?{t:"Not compliant",c:"#c3002f"}:band(avg)}; });
+  // theme heat map
+  const themes=Object.keys(TAGS);
+  const heat=whs.map(c=>{ const A=L.filter(a=>a.info.code===c); const r={c}; for(const t of themes){ let p=0,m=0; for(const a of A){ const x=score(a).tags[t]; if(x&&x.max){p+=x.pts;m+=x.max;} } r[t]=m?p/m*100:null; } return r; });
+  // recurring gaps
+  const gmap={}; for(const a of L) for(const g of gaps(a)){ const k=g.q.id; const e=gmap[k]||(gmap[k]={q:g.q,ar:g.ar,n:0,wh:new Set(),crit:0,lost:0}); e.n++; e.wh.add(a.info.code); e.lost+=g.lost; if(g.prio==="Critical") e.crit++; }
+  const topG=Object.values(gmap).sort((x,y)=>y.n-x.n||y.lost-x.lost).slice(0,10);
+  // critical findings
+  const crits=[]; for(const a of L){ const s=score(a); for(const q of s.crit){ const an=a.answers[q.id]||{}; crits.push({a,q,c:an.c||""}); } }
+  // actions
+  const acts=[]; for(const a of L) for(const g of gaps(a)){ const ac=(a.actions||{})[g.q.id]||{}; const due=ac.due||dueDef(g.prio,a.info.dt); acts.push({a,g,task:ac.task||g.q.t,owner:ac.owner||"",due,overdue:due<today}); }
+  const overdue=acts.filter(x=>x.overdue).length;
+  // daily check coverage
+  let dailyRows=[], dailyPct=null;
+  if(o.month){ const [y,mm]=o.month.split("-").map(Number); const dim=new Date(y,mm,0).getDate(); const isCur=o.month===today.slice(0,7); const days=isCur?+today.slice(8,10):dim;
+    const D=L.filter(a=>a.level==="DAILY"); const dw=[...new Set((o.all||[]).filter(a=>a.level==="DAILY").map(a=>a.info.code).concat(D.map(a=>a.info.code)))].filter(c=>!o.wh||c===o.wh).sort();
+    dailyRows=dw.map(c=>{ const set=new Set(D.filter(a=>a.info.code===c).map(a=>String(a.info.dt).slice(0,10))); return {c,done:set.size,days,p:days?set.size/days*100:null}; });
+    if(dailyRows.length) dailyPct=dailyRows.reduce((t,r)=>t+r.p,0)/dailyRows.length; }
+  // trend (last 6 months, same level/warehouse filters)
+  const allF=(o.all||[]).filter(a=>(!o.level||a.level===o.level)&&(!o.wh||a.info.code===o.wh));
+  const tm=[...new Set(allF.map(dMonth).filter(Boolean))].sort().slice(-6);
+  const trend=tm.map(m=>{ const x=allF.filter(a=>dMonth(a)===m).map(a=>score(a).p).filter(v=>v!=null); return {m,n:x.length,p:x.length?x.reduce((t,v)=>t+v,0)/x.length:null}; });
+  // executive summary text
+  const best=byWh.slice().sort((x,y)=>y.avg-x.avg)[0], worst=byWh.slice().sort((x,y)=>x.avg-y.avg)[0];
+  const weakTheme=themes.map(t=>{let p=0,m=0; for(const a of L){const x=score(a).tags[t]; if(x&&x.max){p+=x.pts;m+=x.max;}} return {t,p:m?p/m*100:null};}).filter(x=>x.p!=null).sort((x,y)=>x.p-y.p)[0];
+  const delta=(st.avg!=null&&pv.avg!=null)?st.avg-pv.avg:null;
+  const summary = L.length ? [
+    `${L.length} audit(s) completed${o.month?" in "+monName(o.month):""} across ${whs.length} of ${totalWh} warehouses, with an average score of ${Math.round(st.avg)}%${delta!=null?` (${delta>=0?"+":""}${Math.round(delta)} pts vs previous month)`:""}.`,
+    st.nc?`${st.nc} audit(s) were rated Not compliant because of ${st.critN} critical (zero-tolerance) finding(s).`:`No critical (zero-tolerance) findings were recorded.`,
+    byWh.length>1?`Best result: ${best.c} – ${best.name} (${Math.round(best.avg)}%). Lowest result: ${worst.c} – ${worst.name} (${Math.round(worst.avg)}%).`:"",
+    weakTheme?`Weakest theme: ${TAGS[weakTheme.t]} (${Math.round(weakTheme.p)}%).`:"",
+    topG.length?`Most frequent gap: "${topG[0].q.t}" (${topG[0].n} audit(s)).`:"",
+    dailyPct!=null?`Daily Warehouse Check coverage: ${Math.round(dailyPct)}% of days.`:"",
+    acts.length?`${acts.length} open action(s), of which ${overdue} are past their due date.`:""
+  ].filter(Boolean).join(" ") : "No audits match the selected filters.";
+  const kpi=(v,l,c)=>`<div class="kpi" style="background:#fff;border-radius:10px;padding:10px;text-align:center"><div style="font-size:24px;font-weight:800;color:${c||"#00305E"}">${v}</div><div style="font-size:11px;color:#555">${l}</div></div>`;
+  const bar=t=>`<div class="bar" style="background:#00305E;color:#fff;border-radius:8px;padding:8px 12px;font-weight:700;margin:14px 0 8px">${t}</div>`;
+  const filt=[o.month?monName(o.month):"All months", o.level?BANKS[o.level].name:"All audit levels", o.wh?o.wh:"All warehouses"].join(" · ");
+  return `<div class="rp" style="font-size:12.5px">
+  <div class="note" style="display:flex;justify-content:space-between;align-items:center;background:#fff;border-radius:12px;padding:12px 16px">
+    <div><div style="font-size:18px;font-weight:800;color:#00305E">Warehouse Audit – Executive Dashboard</div><div style="color:#C4006A;font-weight:700">${esc(filt)}</div><div style="font-size:11px;color:#666">Lagardère Travel Retail Saudi Arabia · generated ${fmtDT(new Date().toISOString())}</div></div>
+    <img src="${LOGO}" style="height:34px">
+  </div>
+  <div class="kpis" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px">
+    ${kpi(L.length,"Audits completed")}
+    ${kpi(st.avg==null?"–":Math.round(st.avg)+"%","Average score"+(delta!=null?` (${delta>=0?"+":""}${Math.round(delta)} pts)`:""), st.avg==null?"#00305E":st.avg>=85?"#2e8b57":st.avg>=70?"#d89400":"#c3002f")}
+    ${kpi(whs.length+" / "+totalWh,"Warehouses audited")}
+    ${kpi(st.nc,"Audits not compliant",st.nc?"#c3002f":"#2e8b57")}
+    ${kpi(st.critN,"Critical findings",st.critN?"#c3002f":"#2e8b57")}
+    ${kpi(acts.length,"Open actions")}
+    ${kpi(overdue,"Actions overdue",overdue?"#c3002f":"#2e8b57")}
+    ${kpi(dailyPct==null?"–":Math.round(dailyPct)+"%","Daily check coverage",dailyPct==null?"#00305E":dailyPct>=90?"#2e8b57":dailyPct>=60?"#d89400":"#c3002f")}
+  </div>
+  ${bar("Executive summary")}
+  <div class="note" style="background:#fff;border-radius:10px;padding:12px;line-height:1.55">${esc(summary)}</div>
+  ${bar("Results by warehouse")}
+  <table style="width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden">
+    <tr style="background:#f4f4f4;font-size:11px"><th style="text-align:left;padding:6px">Warehouse</th><th>Audits</th><th>Executive</th><th>Compliance & Ops</th><th>Daily (avg)</th><th>Critical</th><th style="width:22%">Average</th><th>Rating</th></tr>
+    ${byWh.map(r=>`<tr style="border-top:1px solid #eee"><td style="padding:6px"><b>${esc(r.c)}</b><br><span style="font-size:10.5px;color:#666">${esc(r.name)}</span></td><td style="text-align:center">${r.n}</td>${dashCell(r.exec)}${dashCell(r.head)}${dashCell(r.daily)}<td style="text-align:center;color:${r.crit?"#c3002f":"#2e8b57"};font-weight:700">${r.crit}</td><td style="padding:6px">${dashBar(r.avg)}<div style="font-size:10.5px">${Math.round(r.avg)}%</div></td><td style="text-align:center;font-size:10.5px;color:${r.rating.c};font-weight:700">${esc(r.rating.t)}</td></tr>`).join("")}
+  </table>
+  ${trend.length>1?bar("Trend – average score by month")+`<div class="note" style="background:#fff;border-radius:10px;padding:12px;display:flex;gap:10px;align-items:flex-end;height:150px">${trend.map(t=>`<div style="flex:1;text-align:center"><div style="font-size:11px;font-weight:700">${t.p==null?"–":Math.round(t.p)+"%"}</div><div style="margin:0 auto;width:60%;height:${Math.round((t.p||0)*0.9)}px;background:${t.p>=85?"#2e8b57":t.p>=70?"#d89400":"#c3002f"};border-radius:4px 4px 0 0"></div><div style="font-size:10.5px;color:#555">${monName(t.m).replace(/ \d{4}$/,"").slice(0,3)} (${t.n})</div></div>`).join("")}</div>`:""}
+  ${bar("Heat map – score by theme")}
+  <table style="width:100%;border-collapse:collapse;background:#fff">
+    <tr style="background:#f4f4f4;font-size:11px"><th style="text-align:left;padding:6px">Warehouse</th>${themes.map(t=>`<th>${TAGS[t]}</th>`).join("")}</tr>
+    ${heat.map(r=>`<tr style="border-top:1px solid #fff"><td style="padding:6px;font-weight:700">${esc(r.c)}</td>${themes.map(t=>dashCell(r[t])).join("")}</tr>`).join("")}
+  </table>
+  ${dailyRows.length?bar("Daily Warehouse Check – coverage "+monName(o.month))+`<table style="width:100%;border-collapse:collapse;background:#fff"><tr style="background:#f4f4f4;font-size:11px"><th style="text-align:left;padding:6px">Warehouse</th><th>Days checked</th><th>Days in period</th><th style="width:40%">Coverage</th></tr>${dailyRows.map(r=>`<tr style="border-top:1px solid #eee"><td style="padding:6px;font-weight:700">${esc(r.c)}</td><td style="text-align:center">${r.done}</td><td style="text-align:center">${r.days}</td><td style="padding:6px">${dashBar(r.p)}<span style="font-size:10.5px">${Math.round(r.p)}%</span></td></tr>`).join("")}</table>`:""}
+  ${crits.length?bar("Critical findings (zero tolerance)")+`<table style="width:100%;border-collapse:collapse;background:#fff"><tr style="background:#f4f4f4;font-size:11px"><th style="text-align:left;padding:6px">Warehouse / date</th><th style="text-align:left">Finding</th></tr>${crits.map(x=>`<tr style="border-top:1px solid #eee"><td style="padding:6px;white-space:nowrap"><b>${esc(x.a.info.code)}</b><br><span style="font-size:10.5px;color:#666">${esc(String(x.a.info.dt).slice(0,10))}</span></td><td style="padding:6px"><b>${esc(x.q.t)}</b>${x.c?`<br><span style="font-size:11px;color:#555">${esc(x.c)}</span>`:""}</td></tr>`).join("")}</table>`:""}
+  ${topG.length?bar("Top recurring gaps")+`<table style="width:100%;border-collapse:collapse;background:#fff"><tr style="background:#f4f4f4;font-size:11px"><th style="text-align:left;padding:6px">Check</th><th>Audits</th><th>Warehouses</th></tr>${topG.map(g=>`<tr style="border-top:1px solid #eee"><td style="padding:6px">${esc(g.q.t)}${g.crit?` <span style="color:#c3002f;font-weight:700;font-size:10px">CRITICAL</span>`:""}<br><span style="font-size:10.5px;color:#888">${esc(g.ar.title||g.ar.code)}</span></td><td style="text-align:center;font-weight:700">${g.n}</td><td style="text-align:center;font-size:11px">${esc([...g.wh].join(", "))}</td></tr>`).join("")}</table>`:""}
+  ${acts.length?bar(`Open actions (${acts.length}${overdue?` · ${overdue} overdue`:""})`)+`<table style="width:100%;border-collapse:collapse;background:#fff;font-size:11.5px"><tr style="background:#f4f4f4;font-size:11px"><th style="text-align:left;padding:6px">Warehouse</th><th style="text-align:left">Action</th><th>Priority</th><th>Due</th></tr>${acts.sort((x,y)=>(y.overdue-x.overdue)||(["Critical","High","Medium"].indexOf(x.g.prio)-["Critical","High","Medium"].indexOf(y.g.prio))||x.due.localeCompare(y.due)).slice(0,40).map(x=>`<tr style="border-top:1px solid #eee"><td style="padding:5px;font-weight:700">${esc(x.a.info.code)}</td><td style="padding:5px">${esc(x.task)}</td><td style="text-align:center;color:${x.g.prio==="Critical"?"#c3002f":x.g.prio==="High"?"#d89400":"#555"};font-weight:700">${x.g.prio}</td><td style="text-align:center;white-space:nowrap;${x.overdue?"color:#c3002f;font-weight:700":""}">${esc(x.due)}${x.overdue?"<br>overdue":""}</td></tr>`).join("")}</table>${acts.length>40?`<div style="font-size:11px;color:#666;margin-top:4px">Showing the 40 most urgent of ${acts.length} actions – full list in the CSV export.</div>`:""}`:""}
+  ${bar("Audits included")}
+  <table style="width:100%;border-collapse:collapse;background:#fff;font-size:11.5px"><tr style="background:#f4f4f4;font-size:11px"><th style="text-align:left;padding:6px">Date</th><th style="text-align:left">Warehouse</th><th style="text-align:left">Audit</th><th style="text-align:left">Auditor</th><th>Score</th><th>Critical</th></tr>
+    ${L.map(a=>{const s=score(a); return `<tr style="border-top:1px solid #eee"><td style="padding:5px">${esc(String(a.info.dt).slice(0,10))}</td><td>${esc(a.info.code)}</td><td>${esc(LV(a).name)}</td><td>${esc(a.info.aud||"")}</td><td style="text-align:center;font-weight:700">${s.p==null?"–":Math.round(s.p)+"%"}</td><td style="text-align:center;color:${s.crit.length?"#c3002f":"#2e8b57"};font-weight:700">${s.crit.length}</td></tr>`;}).join("")}
+  </table>
+  </div>`;
+}
+async function htmlPdf(html,footer){
+  const host=document.getElementById("pdfHost"); host.innerHTML=html;
+  await Promise.all([...host.querySelectorAll("img")].map(i=>i.complete?1:new Promise(r=>{i.onload=i.onerror=r;})));
+  const {jsPDF}=window.jspdf; const pdf=new jsPDF({unit:"pt",format:"a4",compress:true});
+  const PW=595.28,PH=841.89,M=20,W=PW-2*M; const root=host.querySelector(".rp"); const sc=W/root.offsetWidth; let y=M;
+  const bg=()=>{pdf.setFillColor(241,241,241);pdf.rect(0,0,PW,PH,"F");}; bg();
+  const LEAF="tr,.bar,.kpis,.note,table,.kpi";
+  for(const b of [...root.children]){
+    const top=b.getBoundingClientRect().top, H=b.offsetHeight; if(!H) continue;
+    if(b.classList.contains("bar") && y>M+1){ const nx=b.nextElementSibling, nh=nx?nx.offsetHeight:0, fr=(PH-2*M)/sc; if((PH-M-y)/sc < H+(nh&&nh<=fr-H?nh:140)){ pdf.addPage(); bg(); y=M; } }
+    const cuts=[...new Set([...b.querySelectorAll(LEAF)].map(e=>Math.round(e.getBoundingClientRect().bottom-top)+2).concat([H]))].filter(c=>c>0&&c<=H).sort((u,v)=>u-v);
+    const can=await html2canvas(b,{scale:1.6,backgroundColor:"#F1F1F1",logging:false,useCORS:true});
+    const k=can.width/b.offsetWidth; let start=0;
+    while(start<H-1){
+      const avail=(PH-M-y)/sc, fresh=(PH-2*M)/sc;
+      if(H-start>avail && H-start<=fresh && y>M+1 && start===0){ pdf.addPage(); bg(); y=M; continue; }
+      let end=H;
+      if(H-start>avail){ const ok=cuts.filter(c=>c>start+20&&c<=start+avail); end=ok.length?ok[ok.length-1]:(y>M+1?-1:start+avail); }
+      if(end<0){ pdf.addPage(); bg(); y=M; continue; }
+      const sl=document.createElement("canvas"); sl.width=can.width; sl.height=Math.max(1,Math.round((end-start)*k));
+      sl.getContext("2d").drawImage(can,0,Math.round(start*k),can.width,sl.height,0,0,can.width,sl.height);
+      pdf.addImage(sl.toDataURL("image/jpeg",.85),"JPEG",M,y,W,(end-start)*sc);
+      y+=(end-start)*sc+6; start=end;
+      if(start<H-1){ pdf.addPage(); bg(); y=M; }
+    }
+  }
+  const n=pdf.getNumberOfPages();
+  for(let i=1;i<=n;i++){ pdf.setPage(i); pdf.setFontSize(7); pdf.setTextColor(130); pdf.text(`${footer} · Page ${i} / ${n}`,PW/2,PH-8,{align:"center"}); }
+  host.innerHTML=""; return pdf.output("blob");
+}
+async function dashReport(){
+  await renderDash();
+  if(!DROWS.length){ toast("Load audit PDFs first"); return; }
+  const fv=id=>(document.getElementById(id)||{}).value||"";
+  const m=fv("d_mon"), l=fv("d_lvl"), w=fv("d_wh");
+  const all=await dashAll();
+  const prev=m?(()=>{const [y,mm]=m.split("-").map(Number); const d=new Date(y,mm-2,1); const pm=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"); return all.filter(a=>dMonth(a)===pm&&(!l||a.level===l)&&(!w||a.info.code===w));})():[];
+  busy(true,"Creating management report…","This can take up to a minute");
+  try{
+    const b=await htmlPdf(dashHTML(DROWS,{month:m,level:l,wh:w,prev,all}),"Warehouse Audit – Executive Dashboard · "+monName(m));
+    busy(false);
+    const name=`Warehouse_Audit_Management_Report_${m||"all"}${w?"_"+w:""}.pdf`;
+    if(await saveFile(name,b)) return;
+    const u=URL.createObjectURL(b); const a=document.createElement("a"); a.href=u; a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>a.remove(),500);
+  }catch(e){ busy(false); toast("Report failed – use Print instead"); window.print(); }
+}
+function dashCSV(){
+  if(!DROWS.length){ toast("Load audit PDFs first"); return; }
+  const q=v=>`"${String(v??"").replace(/"/g,'""')}"`; const today=new Date().toISOString().slice(0,10);
+  const rows=[["Type","Audit ID","Date","Month","Warehouse code","Warehouse","Location","Audit level","Auditor","Score %","Rating","Critical findings","Area / check","Detail","Priority","Owner","Due","Overdue"]];
+  for(const a of DROWS){ const s=score(a);
+    rows.push(["Audit",a.id,String(a.info.dt).slice(0,10),dMonth(a),a.info.code,a.info.wh,a.info.loc,LV(a).name,a.info.aud,s.p==null?"":s.p.toFixed(1),s.rating.t,s.crit.length,"","","","","",""]);
+    for(const g of gaps(a)){ const ac=(a.actions||{})[g.q.id]||{}; const due=ac.due||dueDef(g.prio,a.info.dt);
+      rows.push(["Action",a.id,String(a.info.dt).slice(0,10),dMonth(a),a.info.code,a.info.wh,a.info.loc,LV(a).name,a.info.aud,"","","",g.q.t,ac.task||(a.answers[g.q.id]||{}).c||"",g.prio,ac.owner||"",due,due<today?"Yes":"No"]); } }
+  const csv="﻿"+rows.map(r=>r.map(q).join(",")).join("\r\n");
+  const b=new Blob([csv],{type:"text/csv"}); const u=URL.createObjectURL(b); const l=document.createElement("a"); l.href=u; l.download="Warehouse_Audit_Dashboard_Data.csv"; document.body.appendChild(l); l.click(); setTimeout(()=>l.remove(),500);
+}
+
 // ===== submit to back office + email to auditor =====
 function detailRows(a){ const out=[]; for(const ar of LV(a).areas) for(const q of ar.q){const an=a.answers[q.id]||{};const sc=qScore(q,an);out.push([a.id,ar.title,q.n,q.t,q.w,an.v?SCALES[q.ty][an.v].l:"",sc&&!sc.na?sc.pts:"",sc&&!sc.na?sc.max:"",q.c?"Y":"",(an.r||[]).join("; "),an.c||""]);} return out; }
 function summaryOf(a){ const s=score(a); return {id:a.id,status:a.status==="done"?"Completed":"In progress",level:LV(a).name,wh:a.info.wh,code:a.info.code,loc:a.info.loc,type:a.info.type,dt:a.info.dt,completed:a.completed,aud:a.info.aud,role:a.info.role,email:a.info.email||"",rep:a.info.rep||"",
@@ -3550,7 +3760,7 @@ function renderAdmin(){
     <div><label>Location</label><select id="a_loc" onchange="renderAdmin()">${opts(ADM.list.map(x=>x.loc),f.loc,"All locations")}</select></div>
     <div><label>Warehouse</label><select id="a_wh" onchange="renderAdmin()">${opts(ADM.list.map(x=>x.code),f.wh,"All warehouses")}</select></div></div>
     <div class="row"><div><label>From</label><input type="date" id="a_from" value="${f.from}" onchange="renderAdmin()"></div><div><label>To</label><input type="date" id="a_to" value="${f.to}" onchange="renderAdmin()"></div><div><label>Auditor / email / warehouse</label><input id="a_q" value="${esc(f.q)}" onchange="renderAdmin()"></div></div>
-    <div class="row" style="margin-top:10px">${ADM.links.sheet?`<a class="btn ghost sm" style="text-align:center;text-decoration:none" target="_blank" href="${ADM.links.sheet}">Open results sheet</a>`:""}${ADM.links.folder?`<a class="btn ghost sm" style="text-align:center;text-decoration:none" target="_blank" href="${ADM.links.folder}">Open all PDF reports (Drive)</a>`:""}<button class="btn ghost sm" onclick="window.print()">Print this view</button><button class="btn ghost sm" onclick="document.getElementById('admPdf').click()">⬆ Upload audit PDF</button><input type="file" id="admPdf" accept="application/pdf,.pdf" multiple class="hidden" onchange="adminUploadPdf(this.files);this.value=''"></div></div>
+    <div class="row" style="margin-top:10px">${ADM.links.sheet?`<a class="btn ghost sm" style="text-align:center;text-decoration:none" target="_blank" href="${ADM.links.sheet}">Open results sheet</a>`:""}${ADM.links.folder?`<a class="btn ghost sm" style="text-align:center;text-decoration:none" target="_blank" href="${ADM.links.folder}">Open all PDF reports (Drive)</a>`:""}<button class="btn ghost sm" onclick="window.print()">Print this view</button><button class="btn ghost sm" onclick="document.getElementById('admPdf').click()">⬆ Upload audit PDF</button><input type="file" id="admPdf" accept="application/pdf,.pdf" multiple class="hidden" onchange="adminUploadPdf(Array.from(this.files));this.value=''"></div></div>
    <div class="sheet"><div class="bar navy">Published results</div><div class="kpis">
     <div class="kpi"><div class="v">${L.length}</div><div class="k">Audits</div></div><div class="kpi"><div class="v">${avg==null?"–":Math.round(avg)+"%"}</div><div class="k">Average score</div></div>
     <div class="kpi"><div class="v" style="color:#c3002f">${L.reduce((t,x)=>t+(+x.crit||0),0)}</div><div class="k">Critical findings</div></div><div class="kpi"><div class="v">${whs.length}</div><div class="k">Warehouses</div></div></div></div>
