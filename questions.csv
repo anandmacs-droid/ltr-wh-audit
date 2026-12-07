@@ -195,3 +195,132 @@ DAILY,DCL,Team & Closing,DCL05,"Exit checks done for every person leaving – ba
 DAILY,DCL,Team & Closing,DCL03,"End of shift: all doors, dock shutters and cage locked; customs seals applied and logged",Yes/No,3,Y,C S,
 DAILY,DCL,Team & Closing,DCL04,Alarm set and keys returned to the key cabinet,Yes/No,2,Y,S,
 DAILY,DCL,Team & Closing,DCL06,"Today's log books are filled in and signed (visitors, keys, seals, temperature, cleaning)",Yes/No,2,N,C S,
+EXEC_FB,FXA,Food Safety & Cold Chain,FXA01,"Chiller 0–5 °C and freezer ≤ −18 °C, with temperature logs up to date",Executive 3,3,Y,Q,Look at displays and the log
+EXEC_FB,FXA,Food Safety & Cold Chain,FXA02,No expired food in saleable stock; FEFO visible on the shelves,Executive 3,3,Y,Q,Check 3 random items
+EXEC_FB,FXA,Food Safety & Cold Chain,FXA03,"No pest activity; areas clean, dry and well organised",Executive 3,3,Y,Q H,
+EXEC_FB,FXA,Food Safety & Cold Chain,FXA04,"Raw materials, ready-to-eat items and chemicals clearly separated",Executive 3,2,N,Q H,
+EXEC_FB,FXB,Security & Controlled Stock,FXB01,"Tobacco and high-value items (electronics, specialty) locked with access control",Executive 3,3,Y,S,
+EXEC_FB,FXB,Security & Controlled Stock,FXB02,Staff exit checks and visitor log in place,Executive 3,2,N,S,
+EXEC_FB,FXB,Security & Controlled Stock,FXB03,Tobacco has valid tax stamps; quarantine area for expired / damaged items locked,Executive 3,2,N,C Q,
+EXEC_FB,FXC,Inventory & Operations,FXC01,Stock arranged by category with labelled bin locations; aisles clear,Executive 3,2,N,I,
+EXEC_FB,FXC,Inventory & Operations,FXC02,Bin / stock accuracy and wastage under control (ask for latest count and wastage report),Executive 3,2,N,I,
+EXEC_FB,FXC,Inventory & Operations,FXC03,Outlet orders dispatched on time and accurately (ask for complaints / wrong picks),Executive 3,2,N,I,
+EXEC_FB,FXC,Inventory & Operations,FXC04,Non-trading items and packaging stored separately and controlled,Executive 3,1,N,I,
+EXEC_FB,FXD,People & Safety,FXD01,"Licences, food handler health certificates and training records in place",Executive 3,2,N,Q,
+EXEC_FB,FXD,People & Safety,FXD02,"Fire safety, PPE (safety shoes, gloves) and equipment in good condition",Executive 3,2,N,H,
+EXEC_FB,FXD,People & Safety,FXD03,Daily Warehouse Check done every day; previous actions closed,Executive 3,2,N,Q,Check the last 7 days
+HEAD_FB,FMG,"Management, Licences & People",FMG01,"Valid municipality (Balady) licence, SFDA food establishment registration and Civil Defence certificate displayed and in date",Yes/No,3,Y,Q,Licence copies and expiry dates
+HEAD_FB,FMG,"Management, Licences & People",FMG02,"Written SOPs for receiving, storage, FEFO, cold chain, chemicals, dispatch and returns are available and known by the team",Rating 5,2,N,Q,SOP file; ask 2 staff
+HEAD_FB,FMG,"Management, Licences & People",FMG03,Every food handler has a valid health certificate (municipality) and food safety training record,Yes/No,3,Y,Q H,Health certificate list vs roster
+HEAD_FB,FMG,"Management, Licences & People",FMG04,Designated person in charge of food safety on every shift (trained in HACCP / food hygiene),Rating 5,2,N,Q,Shift roster
+HEAD_FB,FMG,"Management, Licences & People",FMG05,"Warehouse log books maintained and signed daily (visitor, key, temperature, cleaning, receiving / dispatch)",Rating 5,3,Y,S Q,Last 7 days of logs
+HEAD_FB,FMG,"Management, Licences & People",FMG06,"Staff training plan in place (scanner, SAP, FEFO, food safety, chemical handling) with attendance records",Rating 5,2,N,Q I,Training matrix
+HEAD_FB,FMG,"Management, Licences & People",FMG07,"Staff wear clean uniforms, hair covers / gloves where food is handled, visible ID cards and safety shoes",Rating 5,2,N,H S,
+HEAD_FB,FMG,"Management, Licences & People",FMG08,Previous audit and daily-check actions are closed or on track,Rating 5,2,N,Q,Action log
+HEAD_FB,FSC,Security & Access Control,FSC01,Access to the warehouse is restricted to authorised staff; visitor log in use and visitors escorted,Rating 5,2,Y,S,Visitor log
+HEAD_FB,FSC,Security & Access Control,FSC02,"CCTV covers receiving, dispatch, high-value cage, tobacco area and exits; recording retained ≥ 30 days",Rating 5,2,N,S,Check playback
+HEAD_FB,FSC,Security & Access Control,FSC03,"High-value items (electronics, specialty, premium souvenirs) kept in a locked cage / safety boxes with key or access register",Rating 5,3,Y,S I,Key register
+HEAD_FB,FSC,Security & Access Control,FSC04,"Personal belongings kept in lockers; no personal bags, food or drink in storage areas",Rating 5,1,N,S H,
+HEAD_FB,FSC,Security & Access Control,FSC05,Staff and contractors are checked when leaving the warehouse – no goods taken out with personal items,Yes/No,3,Y,S,Exit check log
+HEAD_FB,FSC,Security & Access Control,FSC06,"Doors, roller shutters and emergency exits secured; alarm working",Rating 5,2,N,S,
+HEAD_FB,FRC,Receiving & Inbound,FRC01,"Deliveries checked against PO / ASN for SKU, quantity, batch and expiry before GRN",Rating 5,3,N,I Q,Sample 3 deliveries
+HEAD_FB,FRC,Receiving & Inbound,FRC02,"Chilled and frozen deliveries temperature-probed at receipt and recorded (chilled 0–5 °C, frozen ≤ −18 °C); out-of-range loads rejected",Rating 5,3,Y,Q,Receiving temperature log
+HEAD_FB,FRC,Receiving & Inbound,FRC03,Delivery vehicles for chilled / frozen food are refrigerated and clean,Rating 5,2,N,Q,
+HEAD_FB,FRC,Receiving & Inbound,FRC04,Minimum remaining shelf life at receipt checked (e.g. ≥ 2/3 of total shelf life) and short-dated stock refused or approved,Rating 5,2,N,Q I,
+HEAD_FB,FRC,Receiving & Inbound,FRC05,"Food labels checked: Arabic label, ingredients, production / expiry date, country of origin, halal certificate where required (SFDA)",Rating 5,2,N,Q,
+HEAD_FB,FRC,Receiving & Inbound,FRC06,"Electronics and specialty items checked for serial numbers, SASO / SABER conformity and intact packaging at receipt",Rating 5,2,N,Q I,(RUHT)
+HEAD_FB,FRC,Receiving & Inbound,FRC07,Damaged / non-conforming goods recorded on the delivery note and reported to the supplier the same day,Rating 5,2,N,I,
+HEAD_FB,FRC,Receiving & Inbound,FRC08,GRN posted in SAP within 24 h; supplier excess / free goods handled as per procedure,Rating 5,2,N,I,Pending GRN list
+HEAD_FB,FFS,Food Safety & Hygiene,FFS01,"No signs of pests (droppings, gnawing, insects); pest control contract and visit reports up to date with bait-station map",Rating 5,3,Y,Q H,Pest control file
+HEAD_FB,FFS,Food Safety & Hygiene,FFS02,"Floors, racks, walls and ceilings in food areas clean, dry and in good repair – no leaks or condensation dripping on stock",Rating 5,2,N,Q,
+HEAD_FB,FFS,Food Safety & Hygiene,FFS03,"Food stored off the floor (pallets / racks, ≥ 15 cm) and away from walls",Rating 5,2,N,Q,
+HEAD_FB,FFS,Food Safety & Hygiene,FFS04,"Raw materials, ready-to-eat products and packaging stored separately to prevent cross-contamination",Rating 5,3,Y,Q,
+HEAD_FB,FFS,Food Safety & Hygiene,FFS05,Allergen-containing products identified and stored to avoid contamination,Rating 5,1,N,Q,
+HEAD_FB,FFS,Food Safety & Hygiene,FFS06,Open / damaged food packs removed from saleable stock immediately,Rating 5,2,N,Q,
+HEAD_FB,FFS,Food Safety & Hygiene,FFS07,Hand-washing station with soap and paper towels available; toilets clean and separate from storage,Rating 5,2,N,H Q,
+HEAD_FB,FFS,Food Safety & Hygiene,FFS08,Cleaning schedule for food areas followed and signed,Rating 5,2,N,Q H,Cleaning log
+HEAD_FB,FCF,Chilled & Frozen Storage (Cold Chain),FCF01,Chiller temperature within 0–5 °C at the time of audit,Yes/No,3,Y,Q,Read the display and a probe
+HEAD_FB,FCF,Chilled & Frozen Storage (Cold Chain),FCF02,Freezer temperature ≤ −18 °C at the time of audit,Yes/No,3,Y,Q,Read the display and a probe
+HEAD_FB,FCF,Chilled & Frozen Storage (Cold Chain),FCF03,Temperatures recorded at least twice a day (or by data logger) with corrective action noted for any breach,Rating 5,3,Y,Q,Temperature log
+HEAD_FB,FCF,Chilled & Frozen Storage (Cold Chain),FCF04,Temperature alarms / data loggers working and calibrated,Rating 5,2,N,Q,Calibration certificate
+HEAD_FB,FCF,Chilled & Frozen Storage (Cold Chain),FCF05,Cold rooms not overloaded; air circulation clear; doors close and seal properly; no ice build-up,Rating 5,2,N,Q,
+HEAD_FB,FCF,Chilled & Frozen Storage (Cold Chain),FCF06,Chilled and frozen goods put away within 30 minutes of receipt; no product left at ambient,Rating 5,2,N,Q,
+HEAD_FB,FCF,Chilled & Frozen Storage (Cold Chain),FCF07,Thawed / refrozen or temperature-abused products are quarantined and not dispatched,Yes/No,3,Y,Q,
+HEAD_FB,FCF,Chilled & Frozen Storage (Cold Chain),FCF08,"Backup plan for power or equipment failure (generator, contact list, transfer procedure)",Rating 5,2,N,Q H,
+HEAD_FB,FDR,Dry Food & Raw Materials Storage,FDR01,Dry store ambient temperature ≤ 25 °C and recorded; no direct sunlight on food,Rating 5,2,N,Q,
+HEAD_FB,FDR,Dry Food & Raw Materials Storage,FDR02,"Raw materials (flour, sugar, oils, coffee, syrups etc.) stored in closed containers / original packs, labelled with open date",Rating 5,2,N,Q,
+HEAD_FB,FDR,Dry Food & Raw Materials Storage,FDR03,Bulk and opened raw materials used within their stated period after opening,Rating 5,2,N,Q,
+HEAD_FB,FDR,Dry Food & Raw Materials Storage,FDR04,Every SKU has one allocated bin location in SAP; locations labelled,Rating 5,2,N,I,
+HEAD_FB,FDR,Dry Food & Raw Materials Storage,FDR05,Stock arranged by category / brand; heavy items low; stacking limits respected,Rating 5,2,N,I H,
+HEAD_FB,FDR,Dry Food & Raw Materials Storage,FDR06,Aisles and access routes clear; no stock on the floor,Rating 5,2,N,H I,
+HEAD_FB,FEX,"Expiry, FEFO & Quarantine",FEX01,"FEFO (first expiry, first out) applied – sample of 10 SKUs shows oldest expiry picked first",Rating 5,3,N,Q I,Check 10 SKUs
+HEAD_FB,FEX,"Expiry, FEFO & Quarantine",FEX02,No expired food or beverage in saleable locations,Yes/No,3,Y,Q,Walk all food locations
+HEAD_FB,FEX,"Expiry, FEFO & Quarantine",FEX03,Near-expiry report (≤ 30 / 60 / 90 days) run weekly and shared with outlets / purchasing,Rating 5,2,N,Q I,
+HEAD_FB,FEX,"Expiry, FEFO & Quarantine",FEX04,"Expired, damaged and recalled products held in a labelled, locked quarantine area and blocked in SAP",Rating 5,3,Y,Q I,
+HEAD_FB,FEX,"Expiry, FEFO & Quarantine",FEX05,Disposal of expired food done through an approved contractor with disposal certificate; written off in SAP,Rating 5,2,N,Q I,Last disposal certificate
+HEAD_FB,FEX,"Expiry, FEFO & Quarantine",FEX06,Product recall / withdrawal procedure available and tested,Rating 5,2,N,Q,
+HEAD_FB,FCH,Chemicals & Cleaning Materials,FCH01,"Cleaning chemicals and non-food chemicals stored in a separate, locked and labelled area – never above or next to food",Yes/No,3,Y,H Q,
+HEAD_FB,FCH,Chemicals & Cleaning Materials,FCH02,Safety Data Sheets (SDS) available for every chemical,Rating 5,2,N,H,SDS file
+HEAD_FB,FCH,Chemicals & Cleaning Materials,FCH03,Chemicals in original labelled containers; no decanting into food or drink containers,Rating 5,2,N,H,
+HEAD_FB,FCH,Chemicals & Cleaning Materials,FCH04,"Spill kit, gloves and eye protection available near the chemical store",Rating 5,2,N,H,
+HEAD_FB,FCH,Chemicals & Cleaning Materials,FCH05,Only food-safe approved chemicals used in food areas,Rating 5,1,N,Q,
+HEAD_FB,FRT,"Retail SKUs – Packaged Food, Electronics, Souvenirs & Specialty",FRT01,"Retail SKUs (packaged food, travel essentials, electronics, souvenirs, specialty) have allocated bin locations and are stored by category",Rating 5,2,N,I,(RUHT)
+HEAD_FB,FRT,"Retail SKUs – Packaged Food, Electronics, Souvenirs & Specialty",FRT02,Packaged food for retail follows the same FEFO and expiry controls as F&B stock,Rating 5,2,N,Q,
+HEAD_FB,FRT,"Retail SKUs – Packaged Food, Electronics, Souvenirs & Specialty",FRT03,"Electronics stored dry, in original packs, with serial numbers traceable in SAP / stock list",Rating 5,2,N,I S,(RUHT)
+HEAD_FB,FRT,"Retail SKUs – Packaged Food, Electronics, Souvenirs & Specialty",FRT04,"Lithium-battery products (power banks, devices) stored per manufacturer guidance, away from heat, with damaged units isolated",Rating 5,2,N,H,(RUHT)
+HEAD_FB,FRT,"Retail SKUs – Packaged Food, Electronics, Souvenirs & Specialty",FRT05,"Fragile souvenirs and specialty items protected (shelving, packing) to avoid breakage",Rating 5,1,N,I,(RUHT)
+HEAD_FB,FRT,"Retail SKUs – Packaged Food, Electronics, Souvenirs & Specialty",FRT06,Shop orders picked accurately (scan or second check) and packed to prevent damage in transit,Rating 5,2,N,I,
+HEAD_FB,FTB,Tobacco & Controlled Items,FTB01,"Tobacco products stored in a separate, secure, access-controlled area / cage",Yes/No,3,Y,S C,(RUHT)
+HEAD_FB,FTB,Tobacco & Controlled Items,FTB02,Tobacco carries valid ZATCA tax stamps / digital stamps; no unstamped stock in saleable locations,Yes/No,3,Y,C,(RUHT)
+HEAD_FB,FTB,Tobacco & Controlled Items,FTB03,Cigars kept in a humidor / controlled area with humidity monitored,Rating 5,2,N,Q,(RUHT)
+HEAD_FB,FTB,Tobacco & Controlled Items,FTB04,Tobacco stock counted weekly and reconciled with SAP,Rating 5,2,N,I,Last count sheet
+HEAD_FB,FTB,Tobacco & Controlled Items,FTB05,Tobacco and vape products kept away from food and from heat sources,Rating 5,1,N,Q H,
+HEAD_FB,FNT,"Non-Trading Items, Consumables & Packaging",FNT01,"Non-trading items (packaging, disposables, uniforms, POSM, spare parts) stored separately from trading stock and clearly labelled",Rating 5,2,N,I,
+HEAD_FB,FNT,"Non-Trading Items, Consumables & Packaging",FNT02,"Food-contact packaging (cups, lids, containers) stored covered and off the floor",Rating 5,2,N,Q,
+HEAD_FB,FNT,"Non-Trading Items, Consumables & Packaging",FNT03,Consumables issued to outlets against approved requests and recorded,Rating 5,2,N,I,
+HEAD_FB,FNT,"Non-Trading Items, Consumables & Packaging",FNT04,Non-trading stock levels reviewed (no excess or obsolete items),Rating 5,1,N,I,
+HEAD_FB,FIN,Inventory Control & SAP,FIN01,Bin accuracy sample (10 bins) – physical SKU and quantity match SAP (target ≥ 95%),Rating 5,3,N,I,Enter results in General
+HEAD_FB,FIN,Inventory Control & SAP,FIN02,Each SKU kept in one location; no SKU split across several locations without SAP record,Rating 5,2,N,I,
+HEAD_FB,FIN,Inventory Control & SAP,FIN03,Cycle counts done as per plan; variances investigated and approved before adjustment,Rating 5,2,N,I,Count file
+HEAD_FB,FIN,Inventory Control & SAP,FIN04,Every SAP user has an individual login; no shared IDs,Yes/No,3,Y,I S,
+HEAD_FB,FIN,Inventory Control & SAP,FIN05,Transfers to outlets posted in SAP the same day; delivery notes signed by the receiving outlet,Rating 5,2,N,I,
+HEAD_FB,FIN,Inventory Control & SAP,FIN06,"Wastage, damages and write-offs recorded with reason codes and approved",Rating 5,2,N,I Q,
+HEAD_FB,FOT,Dispatch to Outlets,FOT01,"Outlet orders verified (SKU, quantity, expiry) before loading",Rating 5,2,N,I Q,
+HEAD_FB,FOT,Dispatch to Outlets,FOT02,Chilled and frozen products dispatched in refrigerated vehicles / insulated boxes with temperature recorded at loading,Rating 5,3,Y,Q,
+HEAD_FB,FOT,Dispatch to Outlets,FOT03,"Food, chemicals and non-food loaded separately to avoid contamination",Rating 5,2,N,Q,
+HEAD_FB,FOT,Dispatch to Outlets,FOT04,Dispatch schedule to outlets followed; urgent orders recorded,Rating 5,1,N,I,
+HEAD_FB,FOT,Dispatch to Outlets,FOT05,"Returns from outlets checked, recorded and segregated (saleable / damaged / expired)",Rating 5,2,N,I Q,
+HEAD_FB,FHS,"HSE, Fire & Facilities",FHS01,"Fire extinguishers in date, accessible and not blocked; fire exits clear and marked",Yes/No,3,Y,H,
+HEAD_FB,FHS,"HSE, Fire & Facilities",FHS02,Fire alarm and emergency lighting tested; evacuation plan displayed,Rating 5,2,N,H,
+HEAD_FB,FHS,"HSE, Fire & Facilities",FHS03,First aid kit stocked; trained first aider on shift,Rating 5,1,N,H,
+HEAD_FB,FHS,"HSE, Fire & Facilities",FHS04,"Forklifts / pallet jacks in working order, inspected daily; operators trained; charging area controlled",Rating 5,2,N,H,
+HEAD_FB,FHS,"HSE, Fire & Facilities",FHS05,"Racking undamaged, load signs displayed, not overloaded",Rating 5,2,N,H,
+HEAD_FB,FHS,"HSE, Fire & Facilities",FHS06,"Waste segregated (food waste, cardboard, general) and removed regularly; bins covered",Rating 5,2,N,H Q,
+HEAD_FB,FHS,"HSE, Fire & Facilities",FHS07,Toilets functional and clean; no water leakage in the building,Rating 5,2,N,H,
+HEAD_FB,FHS,"HSE, Fire & Facilities",FHS08,Lighting adequate and covered (shatter-proof) in food areas,Rating 5,1,N,Q H,
+DAILY_FB,FDO,Opening & Security,FDO01,Warehouse opened by authorised person; no signs of forced entry; alarm and CCTV working,Yes/No,2,Y,S,
+DAILY_FB,FDO,Opening & Security,FDO02,High-value cage / safety boxes and tobacco area locked; key register signed,Yes/No,2,Y,S,
+DAILY_FB,FDO,Opening & Security,FDO03,Visitor log in use; staff wearing ID cards and safety shoes,Yes/No,1,N,S H,
+DAILY_FB,FDO,Opening & Security,FDO04,Staff exit checks done – no goods leaving with personal items,Yes/No,2,Y,S,
+DAILY_FB,FDT,Temperatures & Cold Chain,FDT01,Chiller 0–5 °C – reading recorded in the log,Yes/No,3,Y,Q,Enter reading in Shift info
+DAILY_FB,FDT,Temperatures & Cold Chain,FDT02,Freezer ≤ −18 °C – reading recorded in the log,Yes/No,3,Y,Q,Enter reading in Shift info
+DAILY_FB,FDT,Temperatures & Cold Chain,FDT03,Dry store ≤ 25 °C,Yes/No,1,N,Q,
+DAILY_FB,FDT,Temperatures & Cold Chain,FDT04,Chilled / frozen deliveries today probed and put away within 30 minutes,Yes/No,2,N,Q,
+DAILY_FB,FDT,Temperatures & Cold Chain,FDT05,Cold room doors closing and sealing; no ice build-up or leaks,Yes/No,1,N,Q,
+DAILY_FB,FDF,Food Safety & Hygiene,FDF01,No signs of pests in any area,Yes/No,3,Y,Q,
+DAILY_FB,FDF,Food Safety & Hygiene,FDF02,"No expired or damaged food in saleable locations (quick walk of chiller, freezer and dry store)",Yes/No,3,Y,Q,
+DAILY_FB,FDF,Food Safety & Hygiene,FDF03,"Raw materials, ready-to-eat items and packaging kept separate; opened packs labelled",Yes/No,2,N,Q,
+DAILY_FB,FDF,Food Safety & Hygiene,FDF04,Chemicals stored only in the chemical area – none near food,Yes/No,3,Y,H Q,
+DAILY_FB,FDF,Food Safety & Hygiene,FDF05,Food areas and floors clean; cleaning log signed,Yes/No,2,N,Q H,
+DAILY_FB,FDF,Food Safety & Hygiene,FDF06,Hand-washing station stocked; staff using hair covers / gloves when handling open food,Yes/No,1,N,Q,
+DAILY_FB,FDS,"Stock, Receiving & Dispatch",FDS01,"Today's receipts checked against PO (quantity, batch, expiry) and GRN posted",Yes/No,2,N,I,
+DAILY_FB,FDS,"Stock, Receiving & Dispatch",FDS02,FEFO followed in today's picking,Yes/No,2,N,Q I,
+DAILY_FB,FDS,"Stock, Receiving & Dispatch",FDS03,Outlet orders verified before loading; chilled / frozen sent in cold boxes / refrigerated vehicle,Yes/No,2,N,Q I,
+DAILY_FB,FDS,"Stock, Receiving & Dispatch",FDS04,Quarantine area for expired / damaged items labelled and locked,Yes/No,2,N,Q,
+DAILY_FB,FDS,"Stock, Receiving & Dispatch",FDS05,"Tobacco, electronics and high-value retail SKUs in their secure locations",Yes/No,2,N,S I,(RUHT)
+DAILY_FB,FDS,"Stock, Receiving & Dispatch",FDS06,No stock on the floor or blocking aisles,Yes/No,1,N,H I,
+DAILY_FB,FDC,HSE & Closing,FDC01,Fire extinguishers accessible; fire exits clear,Yes/No,2,Y,H,
+DAILY_FB,FDC,HSE & Closing,FDC02,Forklift / pallet jacks parked and charging safely,Yes/No,1,N,H,
+DAILY_FB,FDC,HSE & Closing,FDC03,Waste removed; bins covered,Yes/No,1,N,H Q,
+DAILY_FB,FDC,HSE & Closing,FDC04,Toilets functional; no water leakage,Yes/No,1,N,H,
+DAILY_FB,FDC,HSE & Closing,FDC05,"At closing: cold rooms checked, doors and shutters locked, alarm set",Yes/No,2,N,S Q,

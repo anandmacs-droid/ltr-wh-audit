@@ -1,11 +1,14 @@
-﻿Code,Name,Location
-DMMZ,DMM Duty Free Warehouse,KFIA – Dammam (DMM)
-KSAZ,Riyadh Duty Free Warehouse,Riyadh (RUH)
-DMMF,Dammam DF,Dammam (DMM)
-MEDY,Madina Duty Paid Warehouse,Madinah (MED)
-MEDZ,Madina Duty Free Warehouse,Madinah (MED)
-TIFZ,Taif Duty Free Warehouse,Taif (TIF)
-AHBZ,Abha Duty Free Warehouse,Abha (AHB)
-ELQZ,Qassim Duty Free Warehouse,Qassim (ELQ)
-HASZ,Hail Warehouse,Hail (HAS)
-TUUZ,Tabuk Duty Free Warehouse,Tabuk (TUU)
+﻿Code,Name,Location,Type
+DMMZ,DMM Duty Free Warehouse,KFIA – Dammam (DMM),DF
+KSAZ,Riyadh Duty Free Warehouse,Riyadh (RUH),DF
+DMMF,Dammam DF,Dammam (DMM),DF
+MEDY,Madina Duty Paid Warehouse,Madinah (MED),DF
+MEDZ,Madina Duty Free Warehouse,Madinah (MED),DF
+TIFZ,Taif Duty Free Warehouse,Taif (TIF),DF
+AHBZ,Abha Duty Free Warehouse,Abha (AHB),DF
+ELQZ,Qassim Duty Free Warehouse,Qassim (ELQ),DF
+HASZ,Hail Warehouse,Hail (HAS),DF
+TUUZ,Tabuk Duty Free Warehouse,Tabuk (TUU),DF
+RUHY,Riyadh Food & Beverage Warehouse,Riyadh (RUH),FB
+RUHT,Riyadh Travel Essentials Relay Warehouse,Riyadh (RUH),FB
+RUHY-RUHT,Riyadh F&B + Travel Essentials (combined store),Riyadh (RUH),FB
