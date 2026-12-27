@@ -3042,7 +3042,8 @@ const whType = (c)=>((WAREHOUSES.find(w=>w.code===c)||{}).type||"DF");
 let QALL = {}, QALLFB = {}; function buildQALL(){ QALL={}; QALLFB={}; for(const k in BANKS) QALL[k]=BANKS[k].areas.flatMap(a=>a.q.map(q=>Object.assign({area:a.code},q))); for(const k in FBANKS) QALLFB[k]=FBANKS[k].areas.flatMap(a=>a.q.map(q=>Object.assign({area:a.code},q))); } buildQALL();
 // ===== editable configuration: questions.csv and warehouses.csv next to index.html (edit in Excel, save as CSV, upload) =====
 function parseCSV(t){ t=t.replace(/^\ufeff/,""); const rows=[]; let row=[],f="",q=false; for(let i=0;i<t.length;i++){ const c=t[i]; if(q){ if(c==='"'){ if(t[i+1]==='"'){f+='"';i++;} else q=false; } else f+=c; } else { if(c==='"') q=true; else if(c===','||c===';'&&false){ row.push(f); f=""; } else if(c==="\n"||c==="\r"){ if(c==="\r"&&t[i+1]==="\n") i++; row.push(f); rows.push(row); row=[]; f=""; } else f+=c; } } if(f!==""||row.length){ row.push(f); rows.push(row); } return rows.filter(r=>r.some(x=>String(x).trim()!=="")); }
-async function loadConfig(){
+let cfgP=null; function loadConfig(){ return cfgP||(cfgP=loadConfig0().catch(()=>{})); }   // questions / warehouses are read once; the dashboard waits for them
+async function loadConfig0(){
   if(!location.protocol.startsWith("http")||GAS) return;
   const get=async(n)=>{ try{ const r=await fetch(n,{cache:"no-cache"}); if(!r.ok) return null; return parseCSV(await r.text()); }catch(e){ return null; } };
   const [qs,ws]=await Promise.all([get("questions.csv"),get("warehouses.csv")]);
@@ -3570,7 +3571,7 @@ function dashNewer(o,a){ if(!o) return a; return String(a.updated||a.completed||
 function dMonth(a){ return dDay(a).slice(0,7); }
 function monName(m){ if(!m) return "All months"; const [y,mm]=m.split("-"); return new Date(+y,+mm-1,1).toLocaleString("en-US",{month:"long",year:"numeric"}); }
 async function dashAll(){
-  await dashRestore();
+  await Promise.race([loadConfig(),new Promise(r=>setTimeout(r,8000))]); await dashRestore();
   const map=Object.assign({},DASH);
   if(document.getElementById("d_dev")&&document.getElementById("d_dev").checked){ for(const a of await allA()) if(a.status==="done") map[a.id]=dashNewer(map[a.id],a); }
   return Object.values(map).filter(a=>BANKS[a.level]&&score(a).answered>0);
