@@ -225,7 +225,8 @@ table.t input,table.t select{padding:5px;font-size:12px}
     <button class="btn sm" id="btnFold" style="background:#E6007E;border-color:#E6007E" onclick="foldClick()">🔄 Update from audit folder</button>
     <button class="btn ghost sm hidden" id="btnMs" onclick="msLoadTeams(true)">🔄 Load from Teams</button>
     <button class="btn ghost sm" onclick="document.getElementById('dashFiles').click()">📄 Add audit files</button>
-    <button class="btn sm" onclick="dashReport()">⬇ Monthly management report (PDF)</button>
+    <button class="btn sm" onclick="dashExcel()">⬇ Excel dashboard</button>
+    <button class="btn sm" onclick="dashReport()">⬇ Management report (PDF)</button>
     <button class="btn ghost sm" onclick="dashCSV()">Export data (CSV)</button>
   </div>
   <input id="dashFiles" type="file" accept=".pdf,.json,application/pdf,application/json" multiple class="hidden" onchange="dashLoad(Array.from(this.files));this.value=''">
@@ -238,7 +239,8 @@ table.t input,table.t select{padding:5px;font-size:12px}
     <div><label>Audit level</label><select id="d_lvl" onchange="renderDash()"></select></div>
     <div><label>Warehouse</label><select id="d_wh" onchange="renderDash()"></select></div>
   </div>
-  <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-weight:normal"><input type="checkbox" id="d_dev" onchange="renderDash()" style="width:auto"> Also include audits saved on this device</label></div>
+  <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-weight:normal"><input type="checkbox" id="d_dev" onchange="renderDash()" style="width:auto"> Also include audits saved on this device</label>
+  <label>Management comments (shown in the dashboard, the PDF and the Excel file)</label><textarea id="d_note" placeholder="Type your comments for this report" onchange="ls('dfwa_note',this.value);renderDash()"></textarea></div>
   <div id="dashBody" style="overflow-x:auto"></div>
 </section>
 
@@ -3575,7 +3577,8 @@ async function dashAll(){
 }
 let DROWS=[];
 async function renderDash(){
-  const all=await dashAll(); const fv=id=>(document.getElementById(id)||{}).value||"";
+  const all=await dashAll(); const dn=document.getElementById("d_note"); if(dn&&!dn.dataset.init){ dn.dataset.init="1"; dn.value=ls("dfwa_note")||""; }
+  const fv=id=>(document.getElementById(id)||{}).value||"";
   const m0=fv("d_mon"), l0=fv("d_lvl"), w0=fv("d_wh");
   const months=[...new Set(all.map(dMonth).filter(Boolean))].sort().reverse();
   const opt=(id,first,vals,cur0,lab)=>{document.getElementById(id).innerHTML=`<option value="">${first}</option>`+vals.map(v=>`<option value="${esc(v)}" ${v===cur0?"selected":""}>${esc(lab?lab(v):v)}</option>`).join("");};
@@ -3591,7 +3594,7 @@ async function renderDash(){
   const di=document.getElementById("dashInfo"); if(di){ const ds=all.map(dDay).filter(Boolean).sort(); di.textContent=all.length?`${all.length} audits loaded · ${ds[0]} to ${ds[ds.length-1]}`:"No audits loaded yet"; }
   const bm=document.getElementById("btnMs"); if(bm) bm.classList.toggle("hidden",!msClientId());
   const prev = (mSel&&!rng) ? (()=>{ const [y,mm]=mSel.split("-").map(Number); const d=new Date(y,mm-2,1); const pm=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"); return all.filter(a=>dMonth(a)===pm&&(!l0||a.level===l0)&&(!w0||a.info.code===w0)); })() : [];
-  document.getElementById("dashBody").innerHTML = all.length ? dashHTML(sel,{month:rng?"":mSel,from:dF,to:dT,level:l0,wh:w0,prev,all}) :
+  document.getElementById("dashBody").innerHTML = all.length ? dashHTML(sel,{month:rng?"":mSel,from:dF,to:dT,level:l0,wh:w0,prev,all,note:fv("d_note").trim()}) :
     `<div class="card"><p style="margin:0">No audits loaded yet. Click <b>🔄 Update from audit folder</b> or <b>📄 Add audit files</b> above.</p></div>`;
 }
 function dashOverall(L){ const ws=[...new Set(L.map(a=>a.info.code))]; if(!ws.length) return null;
@@ -3630,12 +3633,12 @@ function dashHTML(L,o){
   // actions
   const acts=[]; for(const a of L) for(const g of gaps(a)){ const ac=(a.actions||{})[g.q.id]||{}; if(dFixed(ac)) continue; const due=ac.due||dueDef(g.prio,a.info.dt); acts.push({a,g,task:ac.task||g.q.t,owner:ac.owner||"",due,overdue:due<today}); }
   const overdue=acts.filter(x=>x.overdue).length;
-  // daily check coverage: each warehouse counts from its first ever daily check, up to today
+  // daily check coverage: each warehouse counts from its first ever daily check, up to the last audit received
   let dailyRows=[], dailyPct=null, covLabel="";
   { const D=L.filter(a=>a.level==="DAILY"), base=(o.all||[]).filter(a=>a.level==="DAILY"&&(!o.wh||a.info.code===o.wh));
-    let f="",t=today;
-    if(o.from||o.to){ f=o.from||""; if(o.to&&o.to<today) t=o.to; covLabel=(f||"start")+" to "+t; }
-    else if(o.month){ f=o.month+"-01"; const [y,mm]=o.month.split("-").map(Number); const e=o.month+"-"+String(new Date(y,mm,0).getDate()).padStart(2,"0"); if(e<today) t=e; covLabel=monName(o.month); }
+    const lastA=(o.all||[]).map(dDay).sort().pop()||today; const cap=lastA<today?lastA:today; let f="",t=cap;
+    if(o.from||o.to){ f=o.from||""; if(o.to&&o.to<cap) t=o.to; covLabel=(f||"start")+" to "+t; }
+    else if(o.month){ f=o.month+"-01"; const [y,mm]=o.month.split("-").map(Number); const e=o.month+"-"+String(new Date(y,mm,0).getDate()).padStart(2,"0"); if(e<cap) t=e; covLabel=monName(o.month); }
     else covLabel="since each warehouse started";
     if(!o.level||o.level==="DAILY") for(const c of [...new Set(base.map(a=>a.info.code))].sort()){
       const f0=base.filter(a=>a.info.code===c).map(dDay).filter(Boolean).sort()[0]; const st0=f&&f>f0?f:f0; if(st0>t) continue;
@@ -3646,6 +3649,8 @@ function dashHTML(L,o){
   const allF=(o.all||[]).filter(a=>(!o.level||a.level===o.level)&&(!o.wh||a.info.code===o.wh));
   const tm=[...new Set(allF.map(dMonth).filter(Boolean))].sort().slice(-6);
   const trend=tm.map(m=>{ const A=allF.filter(a=>dMonth(a)===m); return {m,n:A.length,p:dashOverall(A)}; });
+  const cmts=dFindings(L).filter(x=>x.cm&&x.type!==FT.crit&&x.type!==FT.gap);
+  const att=cmts.filter(x=>x.type===FT.att);
   // executive summary text
   const best=byWh.slice().sort((x,y)=>y.avg-x.avg)[0], worst=byWh.slice().sort((x,y)=>x.avg-y.avg)[0];
   const weakTheme=themes.map(t=>{let p=0,m=0; for(const a of L){const x=score(a).tags[t]; if(x&&x.max){p+=x.pts;m+=x.max;}} return {t,p:m?p/m*100:null};}).filter(x=>x.p!=null).sort((x,y)=>x.p-y.p)[0];
@@ -3653,6 +3658,7 @@ function dashHTML(L,o){
   const summary = L.length ? [
     `${L.length} audit(s) completed${(o.from||o.to)?` from ${o.from||"the start"} to ${o.to||"today"}`:o.month?" in "+monName(o.month):""} across ${nWh} of ${totalWh} warehouses, with an overall score of ${Math.round(st.avg)}% (average of the audit levels per warehouse)${delta!=null?` (${delta>=0?"+":""}${Math.round(delta)} pts vs previous month)`:""}.`,
     st.nc?`${st.nc} audit(s) were rated Not compliant because of ${st.critN} critical (zero-tolerance) finding(s).`:`No critical (zero-tolerance) findings were recorded.`,
+    att.length?`${att.length} comment(s) report a problem on an item that was marked OK (${[...new Set(att.map(x=>x.wh))].join(", ")}).`:"",
     byWh.length>1?`Best result: ${best.c} – ${best.name} (${Math.round(best.avg)}%). Lowest result: ${worst.c} – ${worst.name} (${Math.round(worst.avg)}%).`:"",
     weakTheme?`Weakest theme: ${TAGS[weakTheme.t]} (${Math.round(weakTheme.p)}%).`:"",
     topG.length?`Most frequent gap: "${topG[0].q.t}" (${topG[0].n} audit(s)).`:"",
@@ -3680,6 +3686,7 @@ function dashHTML(L,o){
   </div>
   ${bar("Executive summary")}
   <div class="note" style="background:#fff;border-radius:10px;padding:12px;line-height:1.55;font-size:12.5px;color:#222">${esc(summary)}</div>
+  ${o.note?bar("Management comments")+`<div class="note" style="background:#fff;border-radius:10px;padding:12px;line-height:1.55;font-size:12.5px;color:#222;white-space:pre-line">${esc(o.note)}</div>`:""}
   ${bar("Results by warehouse")}
   <table style="width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden">
     <tr style="background:#f4f4f4;font-size:11px"><th style="text-align:left;padding:6px">Warehouse</th><th>Audits</th><th>Executive</th><th>Compliance & Ops</th><th>Daily (avg)</th><th>Critical</th><th style="width:22%">Overall (avg of levels)</th><th>Rating</th></tr>
@@ -3697,6 +3704,7 @@ function dashHTML(L,o){
   ${crits.length?bar("Critical findings (zero tolerance)")+`<table style="width:100%;border-collapse:collapse;background:#fff"><tr style="background:#f4f4f4;font-size:11px"><th style="text-align:left;padding:6px">Warehouse / date</th><th style="text-align:left">Finding</th></tr>${crits.map(x=>`<tr style="border-top:1px solid #eee"><td style="padding:6px;white-space:nowrap"><b>${esc(x.a.info.code)}</b><br><span style="font-size:10.5px;color:#666">${esc(dDay(x.a))}</span></td><td style="padding:6px"><b>${esc(x.q.t)}</b>${x.c?`<br><span style="font-size:11px;color:#555">${esc(x.c)}</span>`:""}</td></tr>`).join("")}</table>`:""}
   ${topG.length?bar("Top recurring gaps")+`<table style="width:100%;border-collapse:collapse;background:#fff"><tr style="background:#f4f4f4;font-size:11px"><th style="text-align:left;padding:6px">Check</th><th>Audits</th><th>Warehouses</th></tr>${topG.map(g=>`<tr style="border-top:1px solid #eee"><td style="padding:6px">${esc(g.q.t)}${g.crit?` <span style="color:#c3002f;font-weight:700;font-size:10px">CRITICAL</span>`:""}<br><span style="font-size:10.5px;color:#888">${esc(g.ar.title||g.ar.code)}</span></td><td style="text-align:center;font-weight:700">${g.n}</td><td style="text-align:center;font-size:11px">${esc([...g.wh].join(", "))}</td></tr>`).join("")}</table>`:""}
   ${acts.length?bar(`Open actions (${acts.length}${overdue?` · ${overdue} overdue`:""})`)+`<table style="width:100%;border-collapse:collapse;background:#fff;font-size:11.5px"><tr style="background:#f4f4f4;font-size:11px"><th style="text-align:left;padding:6px">Warehouse</th><th style="text-align:left">Action</th><th>Priority</th><th>Due</th></tr>${acts.sort((x,y)=>(y.overdue-x.overdue)||(["Critical","High","Medium"].indexOf(x.g.prio)-["Critical","High","Medium"].indexOf(y.g.prio))||x.due.localeCompare(y.due)).slice(0,40).map(x=>`<tr style="border-top:1px solid #eee"><td style="padding:5px;font-weight:700">${esc(x.a.info.code)}</td><td style="padding:5px">${esc(x.task)}</td><td style="text-align:center;color:${x.g.prio==="Critical"?"#c3002f":x.g.prio==="High"?"#d89400":"#555"};font-weight:700">${x.g.prio}</td><td style="text-align:center;white-space:nowrap;${x.overdue?"color:#c3002f;font-weight:700":""}">${esc(x.due)}${x.overdue?"<br>overdue":""}</td></tr>`).join("")}</table>${acts.length>40?`<div style="font-size:11px;color:#666;margin-top:4px">Showing the 40 most urgent of ${acts.length} actions – full list in the CSV export.</div>`:""}`:""}
+  ${cmts.length?bar("Auditor comments")+`<table style="width:100%;border-collapse:collapse;background:#fff"><tr style="background:#f4f4f4;font-size:11px"><th style="text-align:left;padding:6px">Date</th><th style="text-align:left">Warehouse</th><th style="text-align:left">Comment</th></tr>${cmts.slice(0,40).map(x=>`<tr style="border-top:1px solid #eee"><td style="padding:6px;white-space:nowrap">${esc(x.day)}</td><td style="font-weight:700">${esc(x.wh)}</td><td style="padding:6px">${x.type===FT.att?`<b style="color:#c3002f">Marked OK, but the comment reports a problem</b><br>`:""}<b>${esc(x.cm)}</b><br><span style="font-size:10.5px;color:#666">${esc(x.q)}</span></td></tr>`).join("")}</table>${cmts.length>40?`<div style="font-size:11px;color:#666;margin-top:4px">Showing 40 of ${cmts.length} comments – full list in the Excel file.</div>`:""}`:""}
   ${bar("Audits included")}
   <table style="width:100%;border-collapse:collapse;background:#fff;font-size:11.5px"><tr style="background:#f4f4f4;font-size:11px"><th style="text-align:left;padding:6px">Date</th><th style="text-align:left">Warehouse</th><th style="text-align:left">Audit</th><th style="text-align:left">Auditor</th><th>Score</th><th>Critical</th></tr>
     ${L.map(a=>{const s=score(a); return `<tr style="border-top:1px solid #eee"><td style="padding:5px">${esc(dDay(a))}</td><td>${esc(a.info.code)}</td><td>${esc(LV(a).name)}</td><td>${esc(a.info.aud||"")}</td><td style="text-align:center;font-weight:700">${s.p==null?"–":Math.round(s.p)+"%"}</td><td style="text-align:center;color:${s.crit.length?"#c3002f":"#2e8b57"};font-weight:700">${s.crit.length}</td></tr>`;}).join("")}
@@ -3743,13 +3751,157 @@ async function dashReport(){
   busy(true,"Creating management report…","This can take up to a minute");
   try{
     const per=(dF||dT)?`${dF||"start"} to ${dT||dIso(Date.now())}`:monName(m);
-    const b=await htmlPdf(dashHTML(DROWS,{month:(dF||dT)?"":m,from:dF,to:dT,level:l,wh:w,prev,all}),"Warehouse Audit – Executive Dashboard · "+per);
+    const b=await htmlPdf(dashHTML(DROWS,{month:(dF||dT)?"":m,from:dF,to:dT,level:l,wh:w,prev,all,note:fv("d_note").trim()}),"Warehouse Audit – Executive Dashboard · "+per);
     busy(false);
     const name=`Warehouse_Audit_Management_Report_${(dF||dT)?(dF||"start")+"_to_"+(dT||dIso(Date.now())):(m||"all")}${w?"_"+w:""}.pdf`;
     if(await saveFile(name,b)) return;
     const u=URL.createObjectURL(b); const a=document.createElement("a"); a.href=u; a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>a.remove(),500);
   }catch(e){ busy(false); toast("Report failed – use Print instead"); window.print(); }
 }
+// ===== findings and comments list (dashboard, PDF, Excel) =====
+const FT={crit:"Critical finding",att:"Comment to check",gap:"Gap",cm:"Comment"};
+const PROB=/not working|not available|unavailable|problem|error|missing|broken|damaged|wrong|waiting|not linked|needs? to be|leak|expired|fault/i;
+function dNorm(c){ const w=(WAREHOUSES||[]).find(x=>x.code.includes("-")&&x.code.split("-").includes(c)); return w?w.code:c; }
+function dFindings(L){
+  const out=[];
+  for(const a of L){ const base={day:dDay(a),wh:a.info.code,lv:LV(a).name,aud:a.info.aud||""}; const seen=new Set();
+    for(const g of gaps(a)){ seen.add(g.q.id); const ac=(a.actions||{})[g.q.id]||{};
+      out.push({...base,type:g.prio==="Critical"?FT.crit:FT.gap,prio:g.prio,q:g.q.t,cm:[(g.an.c||"").trim(),(ac.task||"").trim()].filter((x,i,A)=>x&&A.indexOf(x)===i).join(" – ")||(g.an.r||[]).join(", "),own:ac.owner||"",due:ac.due||dueDef(g.prio,a.info.dt),st:dFixed(ac)?"Fixed":"Open"}); }
+    for(const ar of LV(a).areas) for(const q of ar.q){ if(seen.has(q.id)) continue; const an=a.answers[q.id]||{}; const c=(an.c||"").trim(); if(!c) continue; const bad=an.v!=="NA"&&PROB.test(c);
+      out.push({...base,type:bad?FT.att:FT.cm,prio:bad?(q.c?"Critical":"High"):"",q:q.t,cm:c,own:"",due:"",st:""}); }
+  }
+  const R=[FT.crit,FT.att,FT.gap,FT.cm];
+  return out.sort((x,y)=>R.indexOf(x.type)-R.indexOf(y.type)||y.day.localeCompare(x.day)||x.wh.localeCompare(y.wh));
+}
+// ===== Excel dashboard: month, dates, warehouse and level can be changed inside the file =====
+function xlLib(){ return new Promise((ok,no)=>{ if(window.ExcelJS) return ok(); const t=document.createElement("script"); t.src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"; t.integrity="sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz"; t.crossOrigin="anonymous"; t.onload=()=>ok(); t.onerror=()=>no(new Error("Excel library could not load – check the internet connection")); document.head.appendChild(t); }); }
+async function dashExcel(){
+  const all=await dashAll(); if(!all.length){ toast("Load audits first"); return; }
+  busy(true,"Creating Excel dashboard…","");
+  try{ await xlLib(); const fv=id=>(document.getElementById(id)||{}).value||"";
+    const wb=xlBuild(all,{month:fv("d_mon"),from:fv("d_from"),to:fv("d_to"),wh:fv("d_wh"),lv:fv("d_lvl"),note:fv("d_note").trim()});
+    const b=new Blob([await wb.xlsx.writeBuffer()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}); busy(false);
+    if(await saveFile("Warehouse_Audit_Dashboard.xlsx",b)) return;
+    const u=URL.createObjectURL(b); const l=document.createElement("a"); l.href=u; l.download="Warehouse_Audit_Dashboard.xlsx"; document.body.appendChild(l); l.click(); setTimeout(()=>l.remove(),500);
+  }catch(e){ busy(false); toast("Excel failed: "+(e.message||e)); }
+}
+function xlBuild(all,o){
+  const wb=new ExcelJS.Workbook(); wb.calcProperties.fullCalcOnLoad=true; wb.creator="Lagardère Travel Retail Saudi Arabia"; wb.created=new Date();
+  const D=wb.addWorksheet("Dashboard",{views:[{showGridLines:false,state:"frozen",ySplit:6}],pageSetup:{paperSize:9,orientation:"landscape",fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.3,right:.3,top:.4,bottom:.5,header:.2,footer:.2}}});
+  const F=wb.addWorksheet("Findings",{views:[{state:"frozen",ySplit:4}]}), A=wb.addWorksheet("Audits",{views:[{state:"frozen",ySplit:4}]}), K=wb.addWorksheet("Lists",{state:"hidden"});
+  const NAVY="FF00305E",MAG="FFE6007E",RED="FFC3002F",GRN="FF2E8B57",AMB="FFB87900",GREY="FF666666",f=(x={})=>({name:"Arial",size:10,...x}), fill=c=>({type:"pattern",pattern:"solid",fgColor:{argb:c}});
+  const thin={style:"thin",color:{argb:"FFDDDDDD"}}, box={top:thin,bottom:thin,left:thin,right:thin};
+  const xd=s=>s?new Date(s+"T00:00:00Z"):null, sn=s=>s?Math.round(Date.parse(s+"T00:00:00Z")/864e5)+25569:"";
+  const mLab=m=>new Date(m+"-01T00:00:00Z").toLocaleString("en-US",{month:"short",timeZone:"UTC"})+" "+m.slice(0,4);
+  const mEnd=m=>{const [y,mm]=m.split("-").map(Number); return m+"-"+String(new Date(Date.UTC(y,mm,0)).getUTCDate()).padStart(2,"0");};
+  const today=dIso(Date.now());
+  // ----- data
+  const L=all.slice().sort((a,b)=>dDay(a).localeCompare(dDay(b))||a.info.code.localeCompare(b.info.code)); const done=new Set();
+  const aud=L.map(a=>{ const s=score(a),c=dNorm(a.info.code),d=dDay(a),k=c+d; const cov=a.level==="DAILY"&&!done.has(k)?1:0; if(cov) done.add(k);
+    const min=(new Date(a.completed)-new Date(a.info.dt))/6e4; return {d,m:d.slice(0,7),c,n:a.info.wh,bl:BLN[dBL(c)],lv:LV(a).name,aud:a.info.aud||"",ty:a.info.type||"",p:s.p==null?null:s.p/100,cr:s.crit.length,min:min>0?Math.round(min*10)/10:null,id:a.id,cov}; });
+  const fin=dFindings(L).map(x=>({...x,wh:dNorm(x.wh)}));
+  const W=dWhs().map(w=>({c:w.code,n:w.name,l:w.loc})); for(const a of aud) if(!W.some(w=>w.c===a.c)) W.push({c:a.c,n:a.n,l:""});
+  W.forEach(w=>w.bl=BLN[dBL(w.c)]);
+  const months=[...new Set(aud.map(a=>a.m))].sort(), LVN=["EXEC","HEAD","DAILY"].map(k=>BANKS[k].name), first=aud[0].d, last=aud[aud.length-1].d;
+  // ----- values for the selection the file opens with (also shown in previews that do not calculate)
+  const sel={m:o.month&&!(o.from||o.to)?mLab(o.month):"All months",from:o.from||"",to:o.to||"",wh:o.wh?dNorm(o.wh):"All warehouses",lv:o.lv?BANKS[o.lv].name:"All levels"};
+  const E={from:sel.from||(sel.to?first:o.month?o.month+"-01":first),to:sel.to||(sel.from?last:o.month?mEnd(o.month):last)}; E.cov=E.to<last?E.to:last;
+  const inP=x=>x.d>=E.from&&x.d<=E.to&&(!o.wh||x.c===sel.wh)&&(!o.lv||x.lv===sel.lv)?1:0;
+  aud.forEach(a=>a.in=inP(a)); let sq=0; fin.forEach(x=>{ x.in=inP({d:x.day,c:x.wh,lv:x.lv}); x.no=x.in?++sq:""; });
+  const avg=v=>{v=v.filter(x=>typeof x==="number"); return v.length?v.reduce((t,x)=>t+x,0)/v.length:"";};
+  const cell=(ws,ref,v,st={})=>{ const c=ws.getCell(ref); c.value=v; c.font=f(st.font); if(st.fill) c.fill=fill(st.fill); if(st.nf) c.numFmt=st.nf; c.alignment={vertical:"middle",wrapText:!!st.wrap,horizontal:st.h||"left",indent:st.ind||0}; if(st.box) c.border=box; return c; };
+  const X=(formula,result)=>({formula,result});
+  // ----- Lists (hidden)
+  const nA=aud.length+4,nF=Math.max(fin.length,1)+4,nW=W.length+1,nM=months.length+2, aR=c=>`Audits!$${c}$5:$${c}$${nA}`, fR=c=>`Findings!$${c}$5:$${c}$${nF}`;
+  ["Month","Start","End"].forEach((t,i)=>K.getCell(1,i+1).value=t); K.getCell("A2").value="All months"; K.getCell("B2").value=xd(first); K.getCell("C2").value=xd(last);
+  months.forEach((m,i)=>{K.getCell(i+3,1).value=mLab(m);K.getCell(i+3,2).value=xd(m+"-01");K.getCell(i+3,3).value=xd(mEnd(m));});
+  ["Warehouse","Name","Location","Business line","First daily check",...LVN].forEach((t,i)=>K.getCell(1,i+5).value=t); K.getCell("N1").value="All warehouses"; K.getCell("P1").value="All levels"; LVN.forEach((t,i)=>K.getCell(i+2,16).value=t);
+  W.forEach((w,i)=>{ const q=i+2; K.getCell(q,5).value=w.c;K.getCell(q,6).value=w.n;K.getCell(q,7).value=w.l;K.getCell(q,8).value=w.bl;K.getCell(q,14).value=w.c;
+    w.first=(aud.find(a=>a.c===w.c&&a.lv===LVN[2])||{}).d||""; K.getCell(q,9).value=X(`IFERROR(INDEX(${aR("A")},MATCH(E${q}&"|"&$L$1,${aR("O")},0)),"")`,w.first?xd(w.first):"");
+    w.lv=LVN.map((n,j)=>{ const v=avg(aud.filter(a=>a.in&&a.c===w.c&&a.lv===n).map(a=>a.p)); K.getCell(q,10+j).value=X(`IFERROR(AVERAGEIFS(${aR("I")},${aR("C")},$E${q},${aR("F")},${"JKL"[j]}$1,${aR("M")},1),"")`,v); return v; }); });
+  K.getCell("R1").value="From used";K.getCell("R2").value="To used";K.getCell("R3").value="Last audit in file";K.getCell("R4").value="Coverage end";K.getCell("R5").value="Status date";
+  K.getCell("S1").value=X(`IF(Dashboard!$C$5<>"",Dashboard!$C$5,IF(Dashboard!$D$5<>"",$S$6,INDEX($B$2:$B$${nM},MATCH(Dashboard!$B$5,$A$2:$A$${nM},0))))`,xd(E.from));
+  K.getCell("S2").value=X(`IF(Dashboard!$D$5<>"",Dashboard!$D$5,IF(Dashboard!$C$5<>"",$S$3,INDEX($C$2:$C$${nM},MATCH(Dashboard!$B$5,$A$2:$A$${nM},0))))`,xd(E.to));
+  K.getCell("S3").value=X(`MAX(${aR("A")})`,xd(last)); K.getCell("S4").value=X("MIN(S2,S3)",xd(E.cov)); K.getCell("S5").value=X("TODAY()",xd(today)); K.getCell("R6").value="First audit in file"; K.getCell("S6").value=X(`MIN(${aR("A")})`,xd(first));
+  for(const c of ["B","C","I","S"]) K.getColumn(c).numFmt="dd mmm yyyy";
+  // ----- data sheets
+  const sheet=(ws,title,cols,rows,note)=>{ cell(ws,"A1",title,{font:{size:14,bold:true,color:{argb:NAVY}}}); cell(ws,"A2",note,{font:{color:{argb:GREY},size:9}});
+    cols.forEach((c,i)=>{ const h=ws.getCell(4,i+1); h.value=c[0]; h.font=f({bold:true,color:{argb:"FFFFFFFF"}}); h.fill=fill(NAVY); h.alignment={vertical:"middle",wrapText:true}; ws.getColumn(i+1).width=c[1]; });
+    rows.forEach((r,i)=>r.forEach((v,j)=>{ const c=ws.getCell(i+5,j+1); c.value=v; c.font=f(); c.alignment={vertical:"top",wrapText:!!cols[j][3]}; if(cols[j][2]) c.numFmt=cols[j][2]; c.border={bottom:thin}; }));
+    ws.autoFilter={from:{row:4,column:1},to:{row:4,column:cols.length}}; ws.pageSetup={paperSize:9,orientation:"landscape",fitToPage:true,fitToWidth:1,fitToHeight:0}; ws.pageSetup.printTitlesRow="4:4"; };
+  const cond=(d,w,l)=>`IF(AND(${d}>=Lists!$S$1,${d}<=Lists!$S$2,OR(Dashboard!$E$5="All warehouses",${w}=Dashboard!$E$5),OR(Dashboard!$G$5="All levels",${l}=Dashboard!$G$5)),1,0)`;
+  sheet(A,"Audits",[["Date",12,"dd mmm yyyy"],["Month",11],["Warehouse",13],["Warehouse name",34],["Business line",22],["Audit level",28],["Auditor",20],["Type",30],["Score",9,"0%"],["Critical",9],["Minutes taken",10,"0.0"],["Audit ID",30],["In selection",10],["Coverage day",10],["Key",38]],
+    aud.map((a,i)=>[xd(a.d),mLab(a.m),a.c,a.n,a.bl,a.lv,a.aud,a.ty,a.p,a.cr,a.min,a.id,X(cond(`A${i+5}`,`C${i+5}`,`F${i+5}`),a.in),a.cov,a.c+"|"+a.lv]),"Every audit received. “In selection” is 1 when the audit matches the selection on the Dashboard sheet."); A.getColumn(15).hidden=true;
+  const fr=fin.length?fin:[{day:"",wh:"",lv:"",aud:"",type:"",prio:"",q:"",cm:"",own:"",due:"",st:"",in:0,no:""}];
+  sheet(F,"Findings and comments",[["Date",12,"dd mmm yyyy"],["Month",11],["Warehouse",13],["Audit level",27],["Auditor",19],["Type",18],["Priority",10],["Check",52,,1],["Comment",52,,1],["Action owner",18],["Due",12,"dd mmm yyyy"],["Action status",11],["In selection",10],["No.",7]],
+    fr.map((x,i)=>[xd(x.day),x.day?mLab(x.day.slice(0,7)):"",x.wh,x.lv,x.aud,x.type,x.prio,x.q,x.cm,x.own,xd(x.due),x.st,X(cond(`A${i+5}`,`C${i+5}`,`D${i+5}`),x.in),X(`IF(M${i+5}=1,SUM(M$5:M${i+5}),"")`,x.no)]),"“Comment to check” means that the item was marked OK, but the auditor’s comment reports a problem.");
+  // ----- Dashboard
+  [2,15,17,17,17,15,19,13,11,11,11,13,50].forEach((w,i)=>D.getColumn(i+1).width=w);
+  D.mergeCells("B1:L1"); cell(D,"B1","Warehouse Audit Dashboard",{font:{size:18,bold:true,color:{argb:NAVY}}}); D.getRow(1).height=28;
+  try{ const im=wb.addImage({base64:LOGO,extension:"png"}); D.addImage(im,{tl:{col:12.55,row:.12},ext:{width:118,height:36}}); }catch(e){}
+  D.mergeCells("B2:M2"); const pt=s=>xd(s).toLocaleString("en-GB",{day:"2-digit",month:"short",year:"numeric",timeZone:"UTC"}).replace("Sept","Sep");
+  cell(D,"B2",X(`"Lagardère Travel Retail Saudi Arabia  ·  Period shown: "&TEXT(Lists!$S$1,"dd mmm yyyy")&" to "&TEXT(Lists!$S$2,"dd mmm yyyy")&"  ·  "&$E$5&"  ·  "&$G$5`,`Lagardère Travel Retail Saudi Arabia  ·  Period shown: ${pt(E.from)} to ${pt(E.to)}  ·  ${sel.wh}  ·  ${sel.lv}`),{font:{bold:true,color:{argb:MAG}}});
+  [["B","Month"],["C","From date"],["D","To date"],["E","Warehouse"],["G","Audit level"]].forEach(([c,t])=>cell(D,c+"4",t,{font:{bold:true,size:9,color:{argb:GREY}}}));
+  D.mergeCells("E5:F5"); D.mergeCells("G5:H5");
+  [["B5",sel.m],["C5",xd(sel.from)],["D5",xd(sel.to)],["E5",sel.wh],["G5",sel.lv]].forEach(([r,v])=>{ const c=cell(D,r,v,{font:{bold:true,color:{argb:"FF0000FF"}},fill:"FFFFF2CC",box:1}); c.protection={locked:false}; if(r==="C5"||r==="D5") c.numFmt="dd mmm yyyy"; });
+  const list=(r,ref,t)=>D.getCell(r).dataValidation={type:"list",allowBlank:false,formulae:[ref],showErrorMessage:true,errorTitle:"Selection",error:t};
+  list("B5",`Lists!$A$2:$A$${nM}`,"Choose a month from the list."); list("E5",`Lists!$N$1:$N$${nW}`,"Choose a warehouse from the list."); list("G5","Lists!$P$1:$P$4","Choose an audit level from the list.");
+  for(const r of ["C5","D5"]) D.getCell(r).dataValidation={type:"date",operator:"greaterThan",allowBlank:true,formulae:[new Date(Date.UTC(2020,0,1))],showErrorMessage:true,errorTitle:"Date",error:"Enter a date, for example 01/12/2026."};
+  D.mergeCells("I4:M5"); cell(D,"I4","Change the yellow cells: choose a month, or type a From and To date. Dates replace the month; clear them to use the month again.",{font:{size:9,color:{argb:GREY}},wrap:1}); D.getRow(5).height=22; D.getRow(6).height=6;
+  // warehouse table positions
+  const sec=(r,t)=>{ D.mergeCells(`B${r}:M${r}`); cell(D,"B"+r,t,{font:{bold:true,size:11,color:{argb:"FFFFFFFF"}},fill:NAVY,ind:1}); D.getRow(r).height=20; };
+  const head=(r,a)=>a.forEach(([c,t,h])=>cell(D,c+r,t,{font:{bold:true,size:9},fill:"FFF0F0F0",h:h||"center",wrap:1,box:1}));
+  const nr=11, w0=nr+6, w1=w0+W.length-1, T=c=>`$${c}$${w0}:$${c}$${w1}`;
+  const act=(c,x="")=>aud&&fin.filter(y=>y.in&&y.st==="Open"&&(!c||y.wh===c)&&(!x||y.due<today)).length;
+  W.forEach((w,i)=>{ w.on=!o.wh||w.c===sel.wh; const M=aud.filter(a=>a.in&&a.c===w.c); w.k=M.length; w.p=avg(w.lv); w.cr=M.reduce((t,a)=>t+a.cr,0); w.dn=M.reduce((t,a)=>t+a.cov,0);
+    const st=w.first>E.from?w.first:E.from; w.days=w.on&&w.first&&(!o.lv||o.lv==="DAILY")&&E.cov>=st?sn(E.cov)-sn(st)+1:0; w.cov=w.days?w.dn/w.days:""; w.op=act(w.c); w.od=act(w.c,1);
+    w.at=fin.filter(y=>y.in&&y.wh===w.c&&y.type===FT.att).length; w.ac=fin.filter(y=>y.in&&y.wh===w.c&&y.type===FT.att&&y.prio==="Critical").length;
+    w.st=!w.on?"–":!w.k?"No audit":w.cr+w.ac>0?"Act now":(w.od+w.at>0||(w.cov!==""&&w.cov<.6))?"Follow up":"On track";
+    w.tx=!w.on?"":!w.k?"No audit received in this period.":((w.cr?w.cr+" critical finding(s). ":"")+(w.at?w.at+" comment(s) report a problem on an item marked OK. ":"")+(w.od?w.od+" action(s) overdue. ":"")+(w.cov!==""&&w.cov<.6?"Low daily coverage. ":""))||"No issues reported."; });
+  const TW=o.wh?1:W.length, rep=W.filter(w=>w.k).length, ov=avg(W.map(w=>w.p)), cv=avg(W.map(w=>w.cov));
+  const kp=[["B","B","Audits",`SUM(${aR("M")})`,aud.filter(a=>a.in).length,"0"],["C","C","Overall score",`IFERROR(AVERAGE(${T("E")}),"")`,ov,"0%"],["D","D","Warehouses reporting",`COUNTIF(${T("D")},">0")&" of "&IF($E$5="All warehouses",${W.length},1)`,rep+" of "+TW],["E","F","Critical findings",`SUMIFS(${aR("J")},${aR("M")},1)`,aud.reduce((t,a)=>t+a.in*a.cr,0),"0"],["G","G","Comments to check",`COUNTIFS(${fR("M")},1,${fR("F")},"${FT.att}")`,fin.filter(x=>x.in&&x.type===FT.att).length,"0"],["H","I","Open actions",`COUNTIFS(${fR("M")},1,${fR("L")},"Open")`,act(),"0"],["J","L","Overdue actions",`COUNTIFS(${fR("M")},1,${fR("L")},"Open",${fR("K")},"<"&Lists!$S$5)`,act("",1),"0"],["M","M","Daily check coverage",`IFERROR(AVERAGE(${T("H")}),"")`,cv,"0%"]];
+  for(const [a,b,t,fm,v,nf] of kp){ if(a!==b){ D.mergeCells(`${a}7:${b}7`); D.mergeCells(`${a}8:${b}8`); } cell(D,a+"7",X(fm,v),{font:{size:18,bold:true,color:{argb:NAVY}},h:"center",nf,fill:"FFF5F7FB"}); cell(D,a+"8",t,{font:{size:9,color:{argb:GREY}},h:"center",fill:"FFF5F7FB",wrap:1}); }
+  D.getRow(7).height=32; D.getRow(8).height=18; D.getRow(9).height=6;
+  sec(10,"Management comments (type here)"); D.mergeCells(`B${nr}:M${nr+2}`); const nc=cell(D,"B"+nr,o.note||"",{fill:"FFFFF2CC",wrap:1,box:1}); nc.alignment={vertical:"top",wrapText:true}; nc.protection={locked:false};
+  const nl=(o.note||"").split("\n").reduce((t,x)=>t+Math.max(1,Math.ceil(x.length/185)),0); for(let i=0;i<3;i++) D.getRow(nr+i).height=Math.max(18,Math.ceil(nl*14.5/3)+2); D.getRow(nr+3).height=6;
+  sec(w0-2,"Results by warehouse"); head(w0-1,[["B","Warehouse","left"],["C","Business line","left"],["D","Audits"],["E","Score"],["F","Days checked"],["G","Coverage","left"],["H","Coverage %"],["I","Critical"],["J","Open actions"],["K","Overdue"],["L","Status"],["M","Comment","left"]]); D.getRow(w0-1).height=26;
+  W.forEach((w,i)=>{ const q=w0+i,l=i+2,on=`OR($E$5="All warehouses",$B${q}=$E$5)`, s0=`MAX(Lists!$S$1,Lists!$I$${l})`; const dd=`IF(AND(${on},Lists!$I$${l}<>"",OR($G$5="All levels",$G$5=Lists!$L$1),Lists!$S$4>=${s0}),Lists!$S$4-${s0}+1,0)`;
+    const P=(c,v,x={})=>cell(D,c+q,v,{h:"center",box:1,...x});
+    P("B",X(`Lists!$E$${l}`,w.c),{h:"left",font:{bold:true}}); P("C",X(`Lists!$H$${l}`,w.bl),{h:"left",wrap:1,font:{size:9}});
+    P("D",X(`COUNTIFS(${aR("C")},$B${q},${aR("M")},1)`,w.k),{nf:"0"}); P("E",X(`IFERROR(AVERAGE(Lists!$J$${l}:$L$${l}),"")`,w.p),{nf:"0%"});
+    P("F",X(`IF(${dd}=0,"–",SUMIFS(${aR("N")},${aR("C")},$B${q},${aR("M")},1)&" of "&${dd})`,w.days?w.dn+" of "+w.days:"–"));
+    P("H",X(`IF(${dd}=0,"",SUMIFS(${aR("N")},${aR("C")},$B${q},${aR("M")},1)/${dd})`,w.cov),{nf:"0%"});
+    P("G",X(`IF(H${q}="","",REPT("█",ROUND(H${q}*14,0)))`,w.cov===""?"":"█".repeat(Math.round(w.cov*14))),{h:"left",font:{size:8,color:{argb:"FF5B8DB8"}}});
+    P("I",X(`SUMIFS(${aR("J")},${aR("C")},$B${q},${aR("M")},1)`,w.cr),{nf:"0"}); P("J",X(`COUNTIFS(${fR("M")},1,${fR("C")},$B${q},${fR("L")},"Open")`,w.op),{nf:"0"}); P("K",X(`COUNTIFS(${fR("M")},1,${fR("C")},$B${q},${fR("L")},"Open",${fR("K")},"<"&Lists!$S$5)`,w.od),{nf:"0"});
+    const at=`COUNTIFS(${fR("M")},1,${fR("C")},$B${q},${fR("F")},"${FT.att}")`, ac=`COUNTIFS(${fR("M")},1,${fR("C")},$B${q},${fR("F")},"${FT.att}",${fR("G")},"Critical")`, low=`AND(H${q}<>"",N(H${q})<0.6)`;
+    P("L",X(`IF(NOT(${on}),"–",IF(D${q}=0,"No audit",IF(I${q}+${ac}>0,"Act now",IF(OR(K${q}+${at}>0,${low}),"Follow up","On track"))))`,w.st),{font:{bold:true}});
+    P("M",X(`IF(NOT(${on}),"",IF(D${q}=0,"No audit received in this period.",IF(I${q}+${at}+K${q}+IF(${low},1,0)=0,"No issues reported.",TRIM(IF(I${q}>0,I${q}&" critical finding(s). ","")&IF(${at}>0,${at}&" comment(s) report a problem on an item marked OK. ","")&IF(K${q}>0,K${q}&" action(s) overdue. ","")&IF(${low},"Low daily coverage. ","")))))`,w.tx.trim()),{h:"left",wrap:1,font:{size:9}}); D.getRow(q).height=27; });
+  const cf=(ref,rules)=>D.addConditionalFormatting({ref,rules:rules.map(([t,bg,fg],i)=>({type:"cellIs",operator:"equal",priority:i+1,formulae:[`"${t}"`],style:{font:{color:{argb:fg}},fill:{type:"pattern",pattern:"solid",bgColor:{argb:bg},fgColor:{argb:bg}}}}))});
+  cf(`L${w0}:L${w1}`,[["Act now","FFF8D3DC",RED],["Follow up","FFFBECC8",AMB],["On track","FFD8EFE0",GRN],["No audit","FFE3E3E3","FF555555"]]);
+  D.addConditionalFormatting({ref:`I${w0}:I${w1}`,rules:[{type:"cellIs",operator:"greaterThan",priority:9,formulae:[0],style:{font:{bold:true,color:{argb:RED}}}}]});
+  D.addConditionalFormatting({ref:`K${w0}:K${w1}`,rules:[{type:"cellIs",operator:"greaterThan",priority:10,formulae:[0],style:{font:{bold:true,color:{argb:RED}}}}]});
+  // months
+  let r=w1+2; sec(r,"Results by month (for the warehouse and audit level selected)"); head(r+1,[["B","Month","left"],["C","Audits"],["D","Average audit score"],["E","Critical findings"],["F","Warehouses"],["G","Audits","left"]]); D.getRow(r+1).height=26;
+  const mc=(m)=>aud.filter(a=>a.m===m&&(!o.wh||a.c===sel.wh)&&(!o.lv||a.lv===sel.lv)), cw=`IF($E$5="All warehouses","*",$E$5)`, cl=`IF($G$5="All levels","*",$G$5)`;
+  const mx=Math.max(1,...months.map(m=>mc(m).length)), m0=r+2, m1=r+1+months.length;
+  months.forEach((m,i)=>{ const q=m0+i,g=mc(m),b=`${aR("B")},$B${q},${aR("C")},${cw},${aR("F")},${cl}`; const P=(c,v,x={})=>cell(D,c+q,v,{h:"center",box:1,...x});
+    P("B",X(`Lists!$A$${i+3}`,mLab(m)),{h:"left",font:{bold:true}}); P("C",X(`COUNTIFS(${b})`,g.length),{nf:"0"}); P("D",X(`IFERROR(AVERAGEIFS(${aR("I")},${b}),"")`,avg(g.map(a=>a.p))),{nf:"0.0%"}); P("E",X(`SUMIFS(${aR("J")},${b})`,g.reduce((t,a)=>t+a.cr,0)),{nf:"0"});
+    P("F",X(`SUMPRODUCT(--(COUNTIFS(${aR("C")},Lists!$E$2:$E$${nW},${aR("B")},$B${q},${aR("C")},${cw},${aR("F")},${cl})>0))`,new Set(g.map(a=>a.c)).size),{nf:"0"});
+    P("G",X(`REPT("█",ROUND(C${q}/MAX(1,MAX($C$${m0}:$C$${m1}))*14,0))`,"█".repeat(Math.round(g.length/mx*14))),{h:"left",font:{size:8,color:{argb:"FF5B8DB8"}}}); });
+  // findings list
+  r=m1+2; const NL=45, f0=r+2; sec(r,"Findings and auditor comments in this period"); D.mergeCells(`E${r+1}:I${r+1}`); D.mergeCells(`J${r+1}:M${r+1}`);
+  head(r+1,[["B","Date","left"],["C","Warehouse","left"],["D","Type","left"],["E","Check","left"],["J","Comment","left"]]);
+  const vis=fin.filter(x=>x.in); const cols=[["B","A"],["C","C"],["D","F"],["E","H"],["J","I"]];
+  for(let i=0;i<NL;i++){ const q=f0+i,v=vis[i]; D.mergeCells(`E${q}:I${q}`); D.mergeCells(`J${q}:M${q}`); D.getRow(q).height=i<fin.length?30:15;
+    const val=v?[xd(v.day),v.wh,v.type,v.q,v.cm]:["","","","",""];
+    cols.forEach(([c,s],j)=>cell(D,c+q,X(`IFERROR(INDEX(${fR(s)},MATCH(${i+1},${fR("N")},0))${j?'&""':""},"")`,val[j]),{wrap:1,nf:j?undefined:"dd mmm yyyy",font:{size:9,bold:j===1}})); }
+  cf(`D${f0}:D${f0+NL-1}`,[[FT.crit,"FFF8D3DC",RED],[FT.att,"FFFBECC8",AMB]]);
+  const z=f0+NL; D.mergeCells(`B${z}:M${z}`); cell(D,"B"+z,X(`IF(SUM(${fR("M")})>${NL},"Showing ${NL} of "&SUM(${fR("M")})&" entries. The full list is on the Findings sheet. ","")&"Coverage = days with a daily check ÷ days from each warehouse’s first daily check to the last audit received. Score = average of the audit levels."`,(vis.length>NL?`Showing ${NL} of ${vis.length} entries. The full list is on the Findings sheet. `:"")+"Coverage = days with a daily check ÷ days from each warehouse’s first daily check to the last audit received. Score = average of the audit levels."),{font:{size:8,color:{argb:GREY}},wrap:1}); D.getRow(z).height=24;
+  D.pageSetup.printArea=`A1:M${z}`; D.pageSetup.printTitlesRow="1:2"; D.headerFooter.oddFooter="&C&8Warehouse Audit Dashboard · Internal · Page &P of &N";
+  for(const ws of [D,A,F]) ws.sheetProtection={sheet:true,objects:false,scenarios:false,formatColumns:true,formatRows:true,autoFilter:true,sort:true};
+  return wb;
+}
+
 function dashCSV(){
   if(!DROWS.length){ toast("Load audit PDFs first"); return; }
   const q=v=>`"${String(v??"").replace(/"/g,'""')}"`; const today=dIso(Date.now());
