@@ -3453,7 +3453,7 @@ async function posterPDF(){ busy(true,"Creating QR poster…"); try{ const el=do
   const b=pdf.output("blob"); if(!(await saveFile("DF_Warehouse_Audit_QR_poster.pdf",b))) dl0("DF_Warehouse_Audit_QR_poster.pdf",b,"application/pdf"); }catch(e){ busy(false); toast("Poster failed: "+e.message); } }
 
 // ===== server connection (Google Apps Script back office) =====
-const ENDPOINT = "https://script.google.com/macros/s/AKfycbyowmBb15kUlGSN-_d9_eK2ns3ORt1oeALGWP3xGbQk4GVwDCFiR4ubcgp9_lNSur1P0Q/exec";
+const ENDPOINT = "https://script.google.com/macros/s/AKfycbzRf7DSSYo7gahG2Kngk9dubWDGetVBdXG6EdJLMIYxL91rZUImGWKq1hn31byx9NTEMw/exec";
 // Microsoft Forms "Submit Warehouse Audit" (company back office: PDFs land in the owner's OneDrive, list in Excel)
 const FORM_URL = "https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=BuZTgp9NcEypUcCWmvGvBwuwVDFmMJVBrAci8-paN_JUNzk5RjE4VThMT0xOTEdFNFg5TUJDMDM5TC4u";  // only for the self-hosted (PWA) copy: paste the Apps Script /exec URL here
 const GAS = !!(window.google && google.script && google.script.run);
